@@ -1,1606 +1,648 @@
-import math
-import random
-import sys
-import pygame
-
-# Inizializzazione Pygame
-pygame.init()
-WIDTH, HEIGHT = 1100, 650
-SCREEN = pygame.display.set_mode((WIDTH, HEIGHT))
-pygame.display.set_caption("Python NBA 2K Arcade - Tutte le 30 Squadre")
-CLOCK = pygame.time.Clock()
-
-# Font
-FONT_TITLE = pygame.font.SysFont("arial", 36, bold=True)
-FONT_LARGE = pygame.font.SysFont("arial", 26, bold=True)
-FONT_MED = pygame.font.SysFont("arial", 20, bold=True)
-FONT_SMALL = pygame.font.SysFont("arial", 15, bold=True)
-
-# Colori base
-WHITE = (255, 255, 255)
-BLACK = (15, 15, 20)
-BG_DARK = (25, 28, 35)
-PANEL_BG = (38, 43, 54)
-WOOD = (210, 165, 110)
-WOOD_DARK = (190, 145, 90)
-LINE_COLOR = (245, 245, 245)
-GREEN = (40, 220, 90)
-RED = (220, 50, 50)
-YELLOW = (245, 210, 50)
-GRAY = (140, 150, 165)
-
-# Tutte le 30 squadre NBA: (Sigla, Nome, Colore Primario, Colore Secondario, OVR, Stella)
-NBA_TEAMS = [
-    ("ATL", "Atlanta Hawks", (225, 68, 52), (196, 214, 0), 82, "T. Young"),
-    ("BOS", "Boston Celtics", (0, 122, 51), (255, 255, 255), 94, "J. Tatum"),
-    ("BKN", "Brooklyn Nets", (20, 20, 20), (255, 255, 255), 79, "C. Thomas"),
-    ("CHA", "Charlotte Hornets", (29, 17, 96), (0, 120, 140), 80, "L. Ball"),
-    ("CHI", "Chicago Bulls", (206, 17, 65), (20, 20, 20), 81, "Z. LaVine"),
-    ("CLE", "Cleveland Cavaliers", (134, 0, 56), (253, 187, 48), 90, "D. Mitchell"),
-    ("DAL", "Dallas Mavericks", (0, 83, 188), (187, 196, 202), 91, "L. Doncic"),
-    ("DEN", "Denver Nuggets", (13, 34, 64), (255, 198, 39), 92, "N. Jokic"),
-    ("DET", "Detroit Pistons", (200, 16, 46), (29, 66, 138), 80, "C. Cunningham"),
-    ("GSW", "Golden State Warriors", (29, 66, 138), (255, 199, 44), 89, "S. Curry"),
-    ("HOU", "Houston Rockets", (206, 17, 65), (30, 30, 30), 85, "A. Sengun"),
-    ("IND", "Indiana Pacers", (0, 45, 98), (253, 187, 48), 86, "T. Haliburton"),
-    ("LAC", "LA Clippers", (200, 16, 46), (29, 66, 148), 85, "K. Leonard"),
-    ("LAL", "Los Angeles Lakers", (85, 37, 130), (253, 185, 39), 89, "L. James"),
-    ("MEM", "Memphis Grizzlies", (93, 118, 169), (18, 23, 63), 87, "J. Morant"),
-    ("MIA", "Miami Heat", (152, 0, 46), (249, 160, 27), 85, "J. Butler"),
-    ("MIL", "Milwaukee Bucks", (0, 71, 27), (240, 235, 210), 90, "G. Antetokounmpo"),
-    ("MIN", "Minnesota Timberwolves", (12, 35, 64), (120, 190, 32), 90, "A. Edwards"),
-    ("NOP", "New Orleans Pelicans", (0, 22, 65), (225, 58, 62), 84, "Z. Williamson"),
-    ("NYK", "New York Knicks", (0, 107, 182), (245, 132, 38), 91, "J. Brunson"),
-    ("OKC", "Oklahoma City Thunder", (0, 125, 195), (239, 59, 36), 93, "S. Gilgeous-Alexander"),
-    ("ORL", "Orlando Magic", (0, 125, 197), (196, 206, 211), 86, "P. Banchero"),
-    ("PHI", "Philadelphia 76ers", (0, 107, 182), (237, 23, 76), 88, "J. Embiid"),
-    ("PHX", "Phoenix Suns", (29, 17, 96), (229, 95, 32), 89, "K. Durant"),
-    ("POR", "Portland Trail Blazers", (224, 58, 62), (20, 20, 20), 79, "A. Simons"),
-    ("SAC", "Sacramento Kings", (91, 43, 130), (99, 113, 122), 86, "D. Fox"),
-    ("SAS", "San Antonio Spurs", (196, 206, 211), (20, 20, 20), 84, "V. Wembanyama"),
-    ("TOR", "Toronto Raptors", (206, 17, 65), (20, 20, 20), 80, "S. Barnes"),
-    ("UTA", "Utah Jazz", (0, 43, 92), (249, 160, 27), 79, "L. Markkanen"),
-    ("WAS", "Washington Wizards", (0, 43, 92), (227, 24, 55), 77, "J. Poole"),
-]
-
-# Dimensioni campo
-COURT_X, COURT_Y = 70, 95
-COURT_W, COURT_H = WIDTH - 140, HEIGHT - 150
-LEFT_HOOP = (COURT_X + 45, COURT_Y + COURT_H // 2)
-RIGHT_HOOP = (COURT_X + COURT_W - 45, COURT_Y + COURT_H // 2)
-
-
-class Player:
-    def __init__(self, x, y, team_idx, is_home, number, is_star=False):
-        self.start_x = x
-        self.start_y = y
-        self.x = float(x)
-        self.y = float(y)
-        self.team_idx = team_idx
-        self.is_home = is_home
-        self.number = number
-        self.is_star = is_star
-        team = NBA_TEAMS[team_idx]
-        self.color = team[2]
-        self.trim = team[3]
-        ovr = team[4] + (4 if is_star else 0)
-        self.base_speed = 2.6 + (ovr - 75) * 0.042
-        self.speed = self.base_speed
-        self.shoot_skill = min(0.95, ovr / 100.0)
-        self.radius = 15 if is_star else 13
-        self.points = 0
-        self.steal_cooldown = 0
-        self.stamina = 100.0
-
-    def reset_pos(self):
-        self.x = float(self.start_x)
-        self.y = float(self.start_y)
-        self.stamina = 100.0
-
-    def update_timers(self):
-        if self.steal_cooldown > 0:
-            self.steal_cooldown -= 1
-
-    def move_toward(self, tx, ty, sprint=False):
-        dx = tx - self.x
-        dy = ty - self.y
-        dist = math.hypot(dx, dy)
-        if dist < 2.0:
-            self.stamina = min(100.0, self.stamina + 0.35)
-            return
-        self.move(dx, dy, sprint=sprint)
-
-    def move(self, dx, dy, sprint=False):
-        can_sprint = sprint and self.stamina > 5.0 and (abs(dx) > 0 or abs(dy) > 0)
-        if can_sprint:
-            self.speed = self.base_speed * 1.38
-            self.stamina = max(0.0, self.stamina - 1.1)
-        else:
-            self.speed = self.base_speed
-            self.stamina = min(100.0, self.stamina + 0.3)
-
-        length = math.hypot(dx, dy)
-        if length > 0:
-            vx = (dx / length) * self.speed
-            vy = (dy / length) * self.speed
-            self.x = max(COURT_X + 16, min(COURT_X + COURT_W - 16, self.x + vx))
-            self.y = max(COURT_Y + 16, min(COURT_Y + COURT_H - 16, self.y + vy))
-
-    def draw(self, surface, has_ball, is_controlled):
-        pos = (int(self.x), int(self.y))
-        if is_controlled:
-            pygame.draw.circle(surface, YELLOW, pos, self.radius + 5, 2)
-        pygame.draw.circle(surface, self.color, pos, self.radius)
-        pygame.draw.circle(surface, self.trim, pos, self.radius, 2)
-
-        text_color = self.trim if self.color != self.trim else WHITE
-        if sum(text_color) > 680 and self.color == WHITE:
-            text_color = BLACK
-        txt = FONT_SMALL.render(str(self.number), True, text_color)
-        surface.blit(txt, (pos[0] - txt.get_width() // 2, pos[1] - txt.get_height() // 2))
-
-        if self.is_star:
-            star_lbl = FONT_SMALL.render("★", True, YELLOW)
-            surface.blit(star_lbl, (pos[0] - 5, pos[1] - self.radius - 16))
-
-        if has_ball:
-            pygame.draw.circle(surface, (235, 110, 25), (pos[0], pos[1] + self.radius + 5), 4)
-
-
-class Ball:
-    def __init__(self):
-        self.owner = None
-        self.x = float(COURT_X + COURT_W // 2)
-        self.y = float(COURT_Y + COURT_H // 2)
-        self.z = 0.0
-        self.in_flight = False
-        self.flight_type = None  # "shot" o "pass"
-        self.start_pos = (self.x, self.y)
-        self.target_pos = (self.x, self.y)
-        self.target_player = None
-        self.progress = 0.0
-        self.will_score = False
-        self.points_value = 2
-        self.shooter = None
-        self.loose_vx = 0.0
-        self.loose_vy = 0.0
-
-    def reset_center(self):
-        self.owner = None
-        self.in_flight = False
-        self.flight_type = None
-        self.x = float(COURT_X + COURT_W // 2)
-        self.y = float(COURT_Y + COURT_H // 2)
-        self.z = 0.0
-        self.loose_vx = 0.0
-        self.loose_vy = 0.0
-
-    def attach(self, player):
-        self.owner = player
-        self.in_flight = False
-        self.flight_type = None
-        self.z = 0.0
-        self.loose_vx = 0.0
-        self.loose_vy = 0.0
-
-    def start_pass(self, target_player):
-        if not self.owner or target_player == self.owner:
-            return
-        self.in_flight = True
-        self.flight_type = "pass"
-        self.start_pos = (self.owner.x, self.owner.y)
-        self.target_player = target_player
-        self.progress = 0.0
-        self.owner = None
-
-    def start_shot(self, hoop_pos, will_score, pts, shooter):
-        if not self.owner:
-            return
-        self.in_flight = True
-        self.flight_type = "shot"
-        self.start_pos = (self.owner.x, self.owner.y)
-        self.target_pos = hoop_pos
-        self.progress = 0.0
-        self.will_score = will_score
-        self.points_value = pts
-        self.shooter = shooter
-        self.owner = None
-
-    def update(self):
-        if self.owner:
-            offset_x = 11 if self.owner.is_home else -11
-            self.x = self.owner.x + offset_x
-            self.y = self.owner.y + 4
-            self.z = abs(math.sin(pygame.time.get_ticks() * 0.012)) * 5.0
-            return None
-
-        if self.in_flight:
-            speed = 0.055 if self.flight_type == "pass" else 0.026
-            self.progress += speed
-            if self.flight_type == "pass" and self.target_player:
-                tx, ty = self.target_player.x, self.target_player.y
-            else:
-                tx, ty = self.target_pos
-
-            t = min(1.0, self.progress)
-            self.x = self.start_pos[0] + (tx - self.start_pos[0]) * t
-            self.y = self.start_pos[1] + (ty - self.start_pos[1]) * t
-            arc = 42.0 if self.flight_type == "shot" else 10.0
-            self.z = math.sin(t * math.pi) * arc
-
-            if self.progress >= 1.0:
-                self.in_flight = False
-                self.z = 0.0
-                if self.flight_type == "pass":
-                    if self.target_player:
-                        self.attach(self.target_player)
-                    return "PASS_DONE"
-                elif self.flight_type == "shot":
-                    if self.will_score and self.shooter:
-                        self.shooter.points += self.points_value
-                        return ("SCORE", self.points_value, self.shooter.is_home)
-                    else:
-                        angle = random.uniform(0, math.tau)
-                        spd = random.uniform(1.6, 3.2)
-                        self.loose_vx = math.cos(angle) * spd
-                        self.loose_vy = math.sin(angle) * spd
-                        return "MISS"
-        else:
-            # Palla vagante sul campo
-            self.x += self.loose_vx
-            self.y += self.loose_vy
-            self.loose_vx *= 0.94
-            self.loose_vy *= 0.94
-            if self.x < COURT_X + 14 or self.x > COURT_X + COURT_W - 14:
-                self.loose_vx *= -0.7
-                self.x = max(COURT_X + 14, min(COURT_X + COURT_W - 14, self.x))
-            if self.y < COURT_Y + 14 or self.y > COURT_Y + COURT_H - 14:
-                self.loose_vy *= -0.7
-                self.y = max(COURT_Y + 14, min(COURT_Y + COURT_H - 14, self.y))
-
-        return None
-
-    def draw(self, surface):
-        scale = 7 + int(self.z * 0.16)
-        pygame.draw.circle(surface, (40, 30, 20), (int(self.x), int(self.y + 6)), 6)
-        pygame.draw.circle(surface, (235, 110, 25), (int(self.x), int(self.y - self.z)), scale)
-        pygame.draw.circle(surface, BLACK, (int(self.x), int(self.y - self.z)), scale, 1)
-
-
-def draw_court(surface):
-    surface.fill(BG_DARK)
-    pygame.draw.rect(surface, WOOD, (COURT_X, COURT_Y, COURT_W, COURT_H))
-
-    # Area pitturata
-    paint_w, paint_h = 150, 140
-    pygame.draw.rect(surface, WOOD_DARK, (COURT_X, COURT_Y + COURT_H // 2 - paint_h // 2, paint_w, paint_h))
-    pygame.draw.rect(
-        surface,
-        WOOD_DARK,
-        (COURT_X + COURT_W - paint_w, COURT_Y + COURT_H // 2 - paint_h // 2, paint_w, paint_h),
-    )
-
-    # Linee perimetrali e metà campo
-    pygame.draw.rect(surface, LINE_COLOR, (COURT_X, COURT_Y, COURT_W, COURT_H), 3)
-    mid_x = COURT_X + COURT_W // 2
-    pygame.draw.line(surface, LINE_COLOR, (mid_x, COURT_Y), (mid_x, COURT_Y + COURT_H), 3)
-    pygame.draw.circle(surface, LINE_COLOR, (mid_x, COURT_Y + COURT_H // 2), 60, 3)
-
-    # Aree dei 3 secondi
-    pygame.draw.rect(surface, LINE_COLOR, (COURT_X, COURT_Y + COURT_H // 2 - paint_h // 2, paint_w, paint_h), 2)
-    pygame.draw.rect(
-        surface,
-        LINE_COLOR,
-        (COURT_X + COURT_W - paint_w, COURT_Y + COURT_H // 2 - paint_h // 2, paint_w, paint_h),
-        2,
-    )
-
-    # Linee da 3 punti
-    pygame.draw.arc(surface, LINE_COLOR, (COURT_X - 180, COURT_Y + 35, 410, COURT_H - 70), -math.pi / 2, math.pi / 2, 3)
-    pygame.draw.arc(
-        surface,
-        LINE_COLOR,
-        (COURT_X + COURT_W - 230, COURT_Y + 35, 410, COURT_H - 70),
-        math.pi / 2,
-        3 * math.pi / 2,
-        3,
-    )
-
-    # Tabelloni e ferri
-    for hx, hy, is_left in [(LEFT_HOOP[0], LEFT_HOOP[1], True), (RIGHT_HOOP[0], RIGHT_HOOP[1], False)]:
-        bx = hx - 12 if is_left else hx + 12
-        pygame.draw.line(surface, WHITE, (bx, hy - 28), (bx, hy + 28), 4)
-        pygame.draw.circle(surface, (255, 80, 20), (hx, hy), 11, 3)
-
-
-def is_three_pointer(shooter):
-    hoop = RIGHT_HOOP if shooter.is_home else LEFT_HOOP
-    dist = math.hypot(shooter.x - hoop[0], shooter.y - hoop[1])
-    return dist > 235
-
-
-def create_lineups(home_idx, away_idx):
-    # 3v3 arcade: 1 Stella + 2 compagni per squadra
-    home_players = [
-        Player(COURT_X + 270, COURT_Y + COURT_H // 2, home_idx, True, 0, is_star=True),
-        Player(COURT_X + 210, COURT_Y + 115, home_idx, True, 7, is_star=False),
-        Player(COURT_X + 210, COURT_Y + COURT_H - 115, home_idx, True, 23, is_star=False),
-    ]
-    away_players = [
-        Player(COURT_X + COURT_W - 270, COURT_Y + COURT_H // 2, away_idx, False, 1, is_star=True),
-        Player(COURT_X + COURT_W - 210, COURT_Y + 115, away_idx, False, 11, is_star=False),
-        Player(COURT_X + COURT_W - 210, COURT_Y + COURT_H - 115, away_idx, False, 34, is_star=False),
-    ]
-    return home_players, away_players
-
-
-def draw_team_selector(surface, home_idx, away_idx, active_slot, two_player):
-    surface.fill(BG_DARK)
-    title = FONT_TITLE.render("PYTHON NBA 2K ARCADE", True, YELLOW)
-    surface.blit(title, (WIDTH // 2 - title.get_width() // 2, 22))
-
-    mode_str = "MODALITA: 2 GIOCATORI (P1 WASD / P2 FRECCE)  [TAB per cambiare]" if two_player else "MODALITA: 1P vs CPU  [TAB per 2P]"
-    mode_lbl = FONT_SMALL.render(mode_str, True, GRAY)
-    surface.blit(mode_lbl, (WIDTH // 2 - mode_lbl.get_width() // 2, 66))
-
-    # Card Casa e Ospiti
-    for slot_idx, (team_idx, label, x_pos, is_home) in enumerate(
-        [
-            (home_idx, "CASA (P1)", 90, True),
-            (away_idx, "OSPITI (" + ("P2" if two_player else "CPU") + ")", WIDTH - 440, False),
-        ]
-    ):
-        sigla, name, c1, c2, ovr, star = NBA_TEAMS[team_idx]
-        selected = active_slot == slot_idx
-        box_rect = pygame.Rect(x_pos, 96, 350, 145)
-        pygame.draw.rect(surface, PANEL_BG, box_rect, border_radius=10)
-        pygame.draw.rect(surface, YELLOW if selected else c1, box_rect, 3 if selected else 2, border_radius=10)
-
-        lbl = FONT_SMALL.render(f"{label}  |  OVR {ovr}", True, YELLOW if selected else WHITE)
-        surface.blit(lbl, (x_pos + 14, 106))
-
-        t_name = FONT_LARGE.render(f"{sigla} - {name}", True, WHITE)
-        surface.blit(t_name, (x_pos + 14, 134))
-
-        star_txt = FONT_MED.render(f"Stella: ★ {star}", True, c2 if c2 != c1 else YELLOW)
-        surface.blit(star_txt, (x_pos + 14, 172))
-
-        hint = FONT_SMALL.render("Frecce / WASD per cambiare  |  INVIO per iniziare", True, GRAY)
-        surface.blit(hint, (x_pos + 14, 210))
-
-    # Griglia 30 squadre (6 colonne x 5 righe)
-    cols = 6
-    cell_w, cell_h = 152, 54
-    start_x = (WIDTH - cols * cell_w) // 2
-    start_y = 265
-
-    mouse_pos = pygame.mouse.get_pos()
-    for idx, (sigla, _, c1, c2, ovr, _) in enumerate(NBA_TEAMS):
-        r = idx // cols
-        c = idx % cols
-        rect = pygame.Rect(start_x + c * cell_w + 4, start_y + r * cell_h + 4, cell_w - 8, cell_h - 8)
-        is_hover = rect.collidepoint(mouse_pos)
-        is_chosen = idx == home_idx or idx == away_idx
-
-        pygame.draw.rect(surface, c1, rect, border_radius=6)
-        border_col = YELLOW if is_chosen else (WHITE if is_hover else PANEL_BG)
-        pygame.draw.rect(surface, border_col, rect, 3 if is_chosen or is_hover else 1, border_radius=6)
-
-        txt_col = c2 if c2 != c1 else WHITE
-        if sum(txt_col) > 680 and c1 == WHITE:
-            txt_col = BLACK
-        t_sig = FONT_MED.render(f"{sigla} ({ovr})", True, txt_col)
-        surface.blit(t_sig, (rect.centerx - t_sig.get_width() // 2, rect.centery - t_sig.get_height() // 2))
-
-    start_btn = pygame.Rect(WIDTH // 2 - 140, HEIGHT - 56, 280, 42)
-    pygame.draw.rect(surface, GREEN, start_btn, border_radius=8)
-    btn_txt = FONT_MED.render("GIOCA PARTITA (INVIO)", True, BLACK)
-    surface.blit(btn_txt, (start_btn.centerx - btn_txt.get_width() // 2, start_btn.centery - btn_txt.get_height() // 2))
-    return start_btn, start_x, start_y, cell_w, cell_h, cols
-
-
-def draw_hud(surface, home_idx, away_idx, home_score, away_score, time_left, shot_charging, shot_charge, status_msg):
-    # Barra punteggio in alto
-    top_panel = pygame.Rect(COURT_X, 16, COURT_W, 64)
-    pygame.draw.rect(surface, PANEL_BG, top_panel, border_radius=8)
-    pygame.draw.rect(surface, GRAY, top_panel, 2, border_radius=8)
-
-    h_sig, _, h_c1, _, _, _ = NBA_TEAMS[home_idx]
-    a_sig, _, a_c1, _, _, _ = NBA_TEAMS[away_idx]
-
-    pygame.draw.rect(surface, h_c1, (COURT_X + 12, 26, 66, 44), border_radius=6)
-    h_lbl = FONT_LARGE.render(h_sig, True, WHITE)
-    surface.blit(h_lbl, (COURT_X + 45 - h_lbl.get_width() // 2, 48 - h_lbl.get_height() // 2))
-
-    h_pts = FONT_TITLE.render(str(home_score), True, WHITE)
-    surface.blit(h_pts, (COURT_X + 94, 48 - h_pts.get_height() // 2))
-
-    mins = max(0, int(time_left) // 60)
-    secs = max(0, int(time_left) % 60)
-    clock_txt = FONT_LARGE.render(f"{mins}:{secs:02d}", True, YELLOW)
-    surface.blit(clock_txt, (WIDTH // 2 - clock_txt.get_width() // 2, 48 - clock_txt.get_height() // 2))
-
-    a_pts = FONT_TITLE.render(str(away_score), True, WHITE)
-    surface.blit(a_pts, (COURT_X + COURT_W - 94 - a_pts.get_width(), 48 - a_pts.get_height() // 2))
-
-    pygame.draw.rect(surface, a_c1, (COURT_X + COURT_W - 78, 26, 66, 44), border_radius=6)
-    a_lbl = FONT_LARGE.render(a_sig, True, WHITE)
-    surface.blit(a_lbl, (COURT_X + COURT_W - 45 - a_lbl.get_width() // 2, 48 - a_lbl.get_height() // 2))
-
-    # Messaggio evento (canestro, rubata, ecc.)
-    if status_msg:
-        msg_surf = FONT_MED.render(status_msg, True, YELLOW)
-        surface.blit(msg_surf, (WIDTH // 2 - msg_surf.get_width() // 2, COURT_Y + 6))
-
-    # Barra di tiro
-    if shot_charging:
-        bar_w, bar_h = 180, 14
-        bx = WIDTH // 2 - bar_w // 2
-        by = COURT_Y + COURT_H - 28
-        pygame.draw.rect(surface, BLACK, (bx - 2, by - 2, bar_w + 4, bar_h + 4), border_radius=4)
-        pygame.draw.rect(surface, RED, (bx, by, bar_w, bar_h), border_radius=4)
-        # Zona verde centrale (0.55 - 0.85)
-        green_x = bx + int(bar_w * 0.55)
-        green_w = int(bar_w * 0.30)
-        pygame.draw.rect(surface, GREEN, (green_x, by, green_w, bar_h))
-        fill_w = int(bar_w * min(1.0, shot_charge))
-        pygame.draw.rect(surface, WHITE, (bx, by, fill_w, 5))
-
-    # Legenda comandi in basso
-    help_txt = FONT_SMALL.render(
-        "P1: WASD Muovi | Q Sprint | E Passa/Rubata/Cambia | SPAZIO Tira   |   P Pausa | R Rivincita",
-        True,
-        GRAY,
-    )
-    surface.blit(help_txt, (WIDTH // 2 - help_txt.get_width() // 2, HEIGHT - 28))
-
-
-def ai_update_team(players, opponents, ball, target_hoop, is_home_team):
-    ball_owner = ball.owner
-    team_has_ball = ball_owner in players
-
-    # Scegli il giocatore AI più adatto ad agire
-    leader = ball_owner if team_has_ball else min(players, key=lambda p: math.hypot(p.x - ball.x, p.y - ball.y))
-
-    for idx, p in enumerate(players):
-        p.update_timers()
-        if p == leader:
-            if team_has_ball:
-                dist_hoop = math.hypot(p.x - target_hoop[0], p.y - target_hoop[1])
-                if dist_hoop < 165 or (dist_hoop < 275 and random.random() < 0.012):
-                    three = is_three_pointer(p)
-                    prob = min(0.82, p.shoot_skill * (0.78 if not three else 0.58) + random.uniform(-0.12, 0.14))
-                    ball.start_shot(target_hoop, random.random() < prob, 3 if three else 2, p)
-                else:
-                    # Guida verso il ferro con leggero movimento laterale
-                    jitter_y = math.sin(pygame.time.get_ticks() * 0.004 + idx) * 35
-                    p.move_toward(target_hoop[0] + (-90 if is_home_team else 90), target_hoop[1] + jitter_y)
-            else:
-                # Vai verso la palla vagante o prova a rubarla
-                p.move_toward(ball.x, ball.y)
-                if ball_owner and ball_owner not in players and p.steal_cooldown == 0:
-                    if math.hypot(p.x - ball_owner.x, p.y - ball_owner.y) < p.radius + ball_owner.radius + 6:
-                        p.steal_cooldown = 45
-                        if random.random() < 0.22:
-                            ball.attach(p)
-        else:
-            # Compagni: spaziature offensive o marcatura difensiva
-            if team_has_ball:
-                lane_x = target_hoop[0] + (-170 if is_home_team else 170) + (idx * 35 if is_home_team else -idx * 35)
-                lane_y = COURT_Y + 95 + idx * 145
-                p.move_toward(lane_x, lane_y)
-            else:
-                opp = opponents[idx % len(opponents)]
-                def_x = (opp.x + target_hoop[0]) * 0.5
-                def_y = (opp.y + target_hoop[1]) * 0.5
-                p.move_toward(def_x, def_y)
-
-
-def pass_to_teammate(active_player, teammates, ball):
-    candidates = [t for t in teammates if t != active_player]
-    if not candidates:
-        return active_player
-    target = max(candidates, key=lambda t: math.hypot(t.x - active_player.x, t.y - active_player.y))
-    ball.start_pass(target)
-    return target
-
-
-def switch_or_steal(controlled_idx, players, opponents, ball):
-    ball_owner = ball.owner
-    curr = players[controlled_idx]
-
-    # Se l'avversario ha palla vicino, tenta rubata
-    if ball_owner and ball_owner in opponents and curr.steal_cooldown == 0:
-        if math.hypot(curr.x - ball_owner.x, curr.y - ball_owner.y) < curr.radius + ball_owner.radius + 10:
-            curr.steal_cooldown = 38
-            if random.random() < 0.34:
-                ball.attach(curr)
-                return controlled_idx, "RUBATA!"
-
-    # Altrimenti passa al giocatore più vicino alla palla
-    best_idx = min(range(len(players)), key=lambda i: math.hypot(players[i].x - ball.x, players[i].y - ball.y))
-    return best_idx, None
-
-
-def main():
-    state = "SELECT"  # SELECT, PLAYING, PAUSED, GAMEOVER
-    home_idx = 13  # LAL
-    away_idx = 1   # BOS
-    active_slot = 0
-    two_player = False
-
-    home_players = []
-    away_players = []
-    ball = Ball()
-    p1_ctrl = 0
-    p2_ctrl = 0
-
-    home_score = 0
-    away_score = 0
-    match_duration = 120.0  # 2 minuti arcade
-    time_left = match_duration
-
-    shot_charging = False
-    shot_charge = 0.0
-    status_msg = ""
-    status_timer = 0
-
-    def start_new_match():
-        nonlocal home_players, away_players, ball, p1_ctrl, p2_ctrl, home_score, away_score, time_left, shot_charging, shot_charge, status_msg, status_timer, state
-        home_players, away_players = create_lineups(home_idx, away_idx)
-        ball = Ball()
-        ball.attach(home_players[0])
-        p1_ctrl = 0
-        p2_ctrl = 0
-        home_score = 0
-        away_score = 0
-        time_left = match_duration
-        shot_charging = False
-        shot_charge = 0.0
-        status_msg = "PALLA A DUE!"
-        status_timer = 75
-        state = "PLAYING"import math
-import random
-import sys
-import pygame
-
-# Inizializzazione Pygame
-pygame.init()
-WIDTH, HEIGHT = 1100, 650
-SCREEN = pygame.display.set_mode((WIDTH, HEIGHT))
-pygame.display.set_caption("Python NBA 2K Arcade - Tutte le 30 Squadre")
-CLOCK = pygame.time.Clock()
-
-# Font
-FONT_TITLE = pygame.font.SysFont("arial", 36, bold=True)
-FONT_LARGE = pygame.font.SysFont("arial", 26, bold=True)
-FONT_MED = pygame.font.SysFont("arial", 20, bold=True)
-FONT_SMALL = pygame.font.SysFont("arial", 15, bold=True)
-
-# Colori base
-WHITE = (255, 255, 255)
-BLACK = (15, 15, 20)
-BG_DARK = (25, 28, 35)
-PANEL_BG = (38, 43, 54)
-WOOD = (210, 165, 110)
-WOOD_DARK = (190, 145, 90)
-LINE_COLOR = (245, 245, 245)
-GREEN = (40, 220, 90)
-RED = (220, 50, 50)
-YELLOW = (245, 210, 50)
-GRAY = (140, 150, 165)
-
-# Tutte le 30 squadre NBA: (Sigla, Nome, Colore Primario, Colore Secondario, OVR, Stella)
-NBA_TEAMS = [
-    ("ATL", "Atlanta Hawks", (225, 68, 52), (196, 214, 0), 82, "T. Young"),
-    ("BOS", "Boston Celtics", (0, 122, 51), (255, 255, 255), 94, "J. Tatum"),
-    ("BKN", "Brooklyn Nets", (20, 20, 20), (255, 255, 255), 79, "C. Thomas"),
-    ("CHA", "Charlotte Hornets", (29, 17, 96), (0, 120, 140), 80, "L. Ball"),
-    ("CHI", "Chicago Bulls", (206, 17, 65), (20, 20, 20), 81, "Z. LaVine"),
-    ("CLE", "Cleveland Cavaliers", (134, 0, 56), (253, 187, 48), 90, "D. Mitchell"),
-    ("DAL", "Dallas Mavericks", (0, 83, 188), (187, 196, 202), 91, "L. Doncic"),
-    ("DEN", "Denver Nuggets", (13, 34, 64), (255, 198, 39), 92, "N. Jokic"),
-    ("DET", "Detroit Pistons", (200, 16, 46), (29, 66, 138), 80, "C. Cunningham"),
-    ("GSW", "Golden State Warriors", (29, 66, 138), (255, 199, 44), 89, "S. Curry"),
-    ("HOU", "Houston Rockets", (206, 17, 65), (30, 30, 30), 85, "A. Sengun"),
-    ("IND", "Indiana Pacers", (0, 45, 98), (253, 187, 48), 86, "T. Haliburton"),
-    ("LAC", "LA Clippers", (200, 16, 46), (29, 66, 148), 85, "K. Leonard"),
-    ("LAL", "Los Angeles Lakers", (85, 37, 130), (253, 185, 39), 89, "L. James"),
-    ("MEM", "Memphis Grizzlies", (93, 118, 169), (18, 23, 63), 87, "J. Morant"),
-    ("MIA", "Miami Heat", (152, 0, 46), (249, 160, 27), 85, "J. Butler"),
-    ("MIL", "Milwaukee Bucks", (0, 71, 27), (240, 235, 210), 90, "G. Antetokounmpo"),
-    ("MIN", "Minnesota Timberwolves", (12, 35, 64), (120, 190, 32), 90, "A. Edwards"),
-    ("NOP", "New Orleans Pelicans", (0, 22, 65), (225, 58, 62), 84, "Z. Williamson"),
-    ("NYK", "New York Knicks", (0, 107, 182), (245, 132, 38), 91, "J. Brunson"),
-    ("OKC", "Oklahoma City Thunder", (0, 125, 195), (239, 59, 36), 93, "S. Gilgeous-Alexander"),
-    ("ORL", "Orlando Magic", (0, 125, 197), (196, 206, 211), 86, "P. Banchero"),
-    ("PHI", "Philadelphia 76ers", (0, 107, 182), (237, 23, 76), 88, "J. Embiid"),
-    ("PHX", "Phoenix Suns", (29, 17, 96), (229, 95, 32), 89, "K. Durant"),
-    ("POR", "Portland Trail Blazers", (224, 58, 62), (20, 20, 20), 79, "A. Simons"),
-    ("SAC", "Sacramento Kings", (91, 43, 130), (99, 113, 122), 86, "D. Fox"),
-    ("SAS", "San Antonio Spurs", (196, 206, 211), (20, 20, 20), 84, "V. Wembanyama"),
-    ("TOR", "Toronto Raptors", (206, 17, 65), (20, 20, 20), 80, "S. Barnes"),
-    ("UTA", "Utah Jazz", (0, 43, 92), (249, 160, 27), 79, "L. Markkanen"),
-    ("WAS", "Washington Wizards", (0, 43, 92), (227, 24, 55), 77, "J. Poole"),
-]
-
-# Dimensioni campo
-COURT_X, COURT_Y = 70, 95
-COURT_W, COURT_H = WIDTH - 140, HEIGHT - 150
-LEFT_HOOP = (COURT_X + 45, COURT_Y + COURT_H // 2)
-RIGHT_HOOP = (COURT_X + COURT_W - 45, COURT_Y + COURT_H // 2)
-
-
-class Player:
-    def __init__(self, x, y, team_idx, is_home, number, is_star=False):
-        self.start_x = x
-        self.start_y = y
-        self.x = float(x)
-        self.y = float(y)
-        self.team_idx = team_idx
-        self.is_home = is_home
-        self.number = number
-        self.is_star = is_star
-        team = NBA_TEAMS[team_idx]
-        self.color = team[2]
-        self.trim = team[3]
-        ovr = team[4] + (4 if is_star else 0)
-        self.base_speed = 2.6 + (ovr - 75) * 0.042
-        self.speed = self.base_speed
-        self.shoot_skill = min(0.95, ovr / 100.0)
-        self.radius = 15 if is_star else 13
-        self.points = 0
-        self.steal_cooldown = 0
-        self.stamina = 100.0
-
-    def reset_pos(self):
-        self.x = float(self.start_x)
-        self.y = float(self.start_y)
-        self.stamina = 100.0
-
-    def update_timers(self):
-        if self.steal_cooldown > 0:
-            self.steal_cooldown -= 1
-
-    def move_toward(self, tx, ty, sprint=False):
-        dx = tx - self.x
-        dy = ty - self.y
-        dist = math.hypot(dx, dy)
-        if dist < 2.0:
-            self.stamina = min(100.0, self.stamina + 0.35)
-            return
-        self.move(dx, dy, sprint=sprint)
-
-    def move(self, dx, dy, sprint=False):
-        can_sprint = sprint and self.stamina > 5.0 and (abs(dx) > 0 or abs(dy) > 0)
-        if can_sprint:
-            self.speed = self.base_speed * 1.38
-            self.stamina = max(0.0, self.stamina - 1.1)
-        else:
-            self.speed = self.base_speed
-            self.stamina = min(100.0, self.stamina + 0.3)
-
-        length = math.hypot(dx, dy)
-        if length > 0:
-            vx = (dx / length) * self.speed
-            vy = (dy / length) * self.speed
-            self.x = max(COURT_X + 16, min(COURT_X + COURT_W - 16, self.x + vx))
-            self.y = max(COURT_Y + 16, min(COURT_Y + COURT_H - 16, self.y + vy))
-
-    def draw(self, surface, has_ball, is_controlled):
-        pos = (int(self.x), int(self.y))
-        if is_controlled:
-            pygame.draw.circle(surface, YELLOW, pos, self.radius + 5, 2)
-        pygame.draw.circle(surface, self.color, pos, self.radius)
-        pygame.draw.circle(surface, self.trim, pos, self.radius, 2)
-
-        text_color = self.trim if self.color != self.trim else WHITE
-        if sum(text_color) > 680 and self.color == WHITE:
-            text_color = BLACK
-        txt = FONT_SMALL.render(str(self.number), True, text_color)
-        surface.blit(txt, (pos[0] - txt.get_width() // 2, pos[1] - txt.get_height() // 2))
-
-        if self.is_star:
-            star_lbl = FONT_SMALL.render("★", True, YELLOW)
-            surface.blit(star_lbl, (pos[0] - 5, pos[1] - self.radius - 16))
-
-        if has_ball:
-            pygame.draw.circle(surface, (235, 110, 25), (pos[0], pos[1] + self.radius + 5), 4)
-
-
-class Ball:
-    def __init__(self):
-        self.owner = None
-        self.x = float(COURT_X + COURT_W // 2)
-        self.y = float(COURT_Y + COURT_H // 2)
-        self.z = 0.0
-        self.in_flight = False
-        self.flight_type = None  # "shot" o "pass"
-        self.start_pos = (self.x, self.y)
-        self.target_pos = (self.x, self.y)
-        self.target_player = None
-        self.progress = 0.0
-        self.will_score = False
-        self.points_value = 2
-        self.shooter = None
-        self.loose_vx = 0.0
-        self.loose_vy = 0.0
-
-    def reset_center(self):
-        self.owner = None
-        self.in_flight = False
-        self.flight_type = None
-        self.x = float(COURT_X + COURT_W // 2)
-        self.y = float(COURT_Y + COURT_H // 2)
-        self.z = 0.0
-        self.loose_vx = 0.0
-        self.loose_vy = 0.0
-
-    def attach(self, player):
-        self.owner = player
-        self.in_flight = False
-        self.flight_type = None
-        self.z = 0.0
-        self.loose_vx = 0.0
-        self.loose_vy = 0.0
-
-    def start_pass(self, target_player):
-        if not self.owner or target_player == self.owner:
-            return
-        self.in_flight = True
-        self.flight_type = "pass"
-        self.start_pos = (self.owner.x, self.owner.y)
-        self.target_player = target_player
-        self.progress = 0.0
-        self.owner = None
-
-    def start_shot(self, hoop_pos, will_score, pts, shooter):
-        if not self.owner:
-            return
-        self.in_flight = True
-        self.flight_type = "shot"
-        self.start_pos = (self.owner.x, self.owner.y)
-        self.target_pos = hoop_pos
-        self.progress = 0.0
-        self.will_score = will_score
-        self.points_value = pts
-        self.shooter = shooter
-        self.owner = None
-
-    def update(self):
-        if self.owner:
-            offset_x = 11 if self.owner.is_home else -11
-            self.x = self.owner.x + offset_x
-            self.y = self.owner.y + 4
-            self.z = abs(math.sin(pygame.time.get_ticks() * 0.012)) * 5.0
-            return None
-
-        if self.in_flight:
-            speed = 0.055 if self.flight_type == "pass" else 0.026
-            self.progress += speed
-            if self.flight_type == "pass" and self.target_player:
-                tx, ty = self.target_player.x, self.target_player.y
-            else:
-                tx, ty = self.target_pos
-
-            t = min(1.0, self.progress)
-            self.x = self.start_pos[0] + (tx - self.start_pos[0]) * t
-            self.y = self.start_pos[1] + (ty - self.start_pos[1]) * t
-            arc = 42.0 if self.flight_type == "shot" else 10.0
-            self.z = math.sin(t * math.pi) * arc
-
-            if self.progress >= 1.0:
-                self.in_flight = False
-                self.z = 0.0
-                if self.flight_type == "pass":
-                    if self.target_player:
-                        self.attach(self.target_player)
-                    return "PASS_DONE"
-                elif self.flight_type == "shot":
-                    if self.will_score and self.shooter:
-                        self.shooter.points += self.points_value
-                        return ("SCORE", self.points_value, self.shooter.is_home)
-                    else:
-                        angle = random.uniform(0, math.tau)
-                        spd = random.uniform(1.6, 3.2)
-                        self.loose_vx = math.cos(angle) * spd
-                        self.loose_vy = math.sin(angle) * spd
-                        return "MISS"
-        else:
-            # Palla vagante sul campo
-            self.x += self.loose_vx
-            self.y += self.loose_vy
-            self.loose_vx *= 0.94
-            self.loose_vy *= 0.94
-            if self.x < COURT_X + 14 or self.x > COURT_X + COURT_W - 14:
-                self.loose_vx *= -0.7
-                self.x = max(COURT_X + 14, min(COURT_X + COURT_W - 14, self.x))
-            if self.y < COURT_Y + 14 or self.y > COURT_Y + COURT_H - 14:
-                self.loose_vy *= -0.7
-                self.y = max(COURT_Y + 14, min(COURT_Y + COURT_H - 14, self.y))
-
-        return None
-
-    def draw(self, surface):
-        scale = 7 + int(self.z * 0.16)
-        pygame.draw.circle(surface, (40, 30, 20), (int(self.x), int(self.y + 6)), 6)
-        pygame.draw.circle(surface, (235, 110, 25), (int(self.x), int(self.y - self.z)), scale)
-        pygame.draw.circle(surface, BLACK, (int(self.x), int(self.y - self.z)), scale, 1)
-
-
-def draw_court(surface):
-    surface.fill(BG_DARK)
-    pygame.draw.rect(surface, WOOD, (COURT_X, COURT_Y, COURT_W, COURT_H))
-
-    # Area pitturata
-    paint_w, paint_h = 150, 140
-    pygame.draw.rect(surface, WOOD_DARK, (COURT_X, COURT_Y + COURT_H // 2 - paint_h // 2, paint_w, paint_h))
-    pygame.draw.rect(
-        surface,
-        WOOD_DARK,
-        (COURT_X + COURT_W - paint_w, COURT_Y + COURT_H // 2 - paint_h // 2, paint_w, paint_h),
-    )
-
-    # Linee perimetrali e metà campo
-    pygame.draw.rect(surface, LINE_COLOR, (COURT_X, COURT_Y, COURT_W, COURT_H), 3)
-    mid_x = COURT_X + COURT_W // 2
-    pygame.draw.line(surface, LINE_COLOR, (mid_x, COURT_Y), (mid_x, COURT_Y + COURT_H), 3)
-    pygame.draw.circle(surface, LINE_COLOR, (mid_x, COURT_Y + COURT_H // 2), 60, 3)
-
-    # Aree dei 3 secondi
-    pygame.draw.rect(surface, LINE_COLOR, (COURT_X, COURT_Y + COURT_H // 2 - paint_h // 2, paint_w, paint_h), 2)
-    pygame.draw.rect(
-        surface,
-        LINE_COLOR,
-        (COURT_X + COURT_W - paint_w, COURT_Y + COURT_H // 2 - paint_h // 2, paint_w, paint_h),
-        2,
-    )
-
-    # Linee da 3 punti
-    pygame.draw.arc(surface, LINE_COLOR, (COURT_X - 180, COURT_Y + 35, 410, COURT_H - 70), -math.pi / 2, math.pi / 2, 3)
-    pygame.draw.arc(
-        surface,
-        LINE_COLOR,
-        (COURT_X + COURT_W - 230, COURT_Y + 35, 410, COURT_H - 70),
-        math.pi / 2,
-        3 * math.pi / 2,
-        3,
-    )
-
-    # Tabelloni e ferri
-    for hx, hy, is_left in [(LEFT_HOOP[0], LEFT_HOOP[1], True), (RIGHT_HOOP[0], RIGHT_HOOP[1], False)]:
-        bx = hx - 12 if is_left else hx + 12
-        pygame.draw.line(surface, WHITE, (bx, hy - 28), (bx, hy + 28), 4)
-        pygame.draw.circle(surface, (255, 80, 20), (hx, hy), 11, 3)
-
-
-def is_three_pointer(shooter):
-    hoop = RIGHT_HOOP if shooter.is_home else LEFT_HOOP
-    dist = math.hypot(shooter.x - hoop[0], shooter.y - hoop[1])
-    return dist > 235
-
-
-def create_lineups(home_idx, away_idx):
-    # 3v3 arcade: 1 Stella + 2 compagni per squadra
-    home_players = [
-        Player(COURT_X + 270, COURT_Y + COURT_H // 2, home_idx, True, 0, is_star=True),
-        Player(COURT_X + 210, COURT_Y + 115, home_idx, True, 7, is_star=False),
-        Player(COURT_X + 210, COURT_Y + COURT_H - 115, home_idx, True, 23, is_star=False),
-    ]
-    away_players = [
-        Player(COURT_X + COURT_W - 270, COURT_Y + COURT_H // 2, away_idx, False, 1, is_star=True),
-        Player(COURT_X + COURT_W - 210, COURT_Y + 115, away_idx, False, 11, is_star=False),
-        Player(COURT_X + COURT_W - 210, COURT_Y + COURT_H - 115, away_idx, False, 34, is_star=False),
-    ]
-    return home_players, away_players
-
-
-def draw_team_selector(surface, home_idx, away_idx, active_slot, two_player):
-    surface.fill(BG_DARK)
-    title = FONT_TITLE.render("PYTHON NBA 2K ARCADE", True, YELLOW)
-    surface.blit(title, (WIDTH // 2 - title.get_width() // 2, 22))
-
-    mode_str = "MODALITA: 2 GIOCATORI (P1 WASD / P2 FRECCE)  [TAB per cambiare]" if two_player else "MODALITA: 1P vs CPU  [TAB per 2P]"
-    mode_lbl = FONT_SMALL.render(mode_str, True, GRAY)
-    surface.blit(mode_lbl, (WIDTH // 2 - mode_lbl.get_width() // 2, 66))
-
-    # Card Casa e Ospiti
-    for slot_idx, (team_idx, label, x_pos, is_home) in enumerate(
-        [
-            (home_idx, "CASA (P1)", 90, True),
-            (away_idx, "OSPITI (" + ("P2" if two_player else "CPU") + ")", WIDTH - 440, False),
-        ]
-    ):
-        sigla, name, c1, c2, ovr, star = NBA_TEAMS[team_idx]
-        selected = active_slot == slot_idx
-        box_rect = pygame.Rect(x_pos, 96, 350, 145)
-        pygame.draw.rect(surface, PANEL_BG, box_rect, border_radius=10)
-        pygame.draw.rect(surface, YELLOW if selected else c1, box_rect, 3 if selected else 2, border_radius=10)
-
-        lbl = FONT_SMALL.render(f"{label}  |  OVR {ovr}", True, YELLOW if selected else WHITE)
-        surface.blit(lbl, (x_pos + 14, 106))
-
-        t_name = FONT_LARGE.render(f"{sigla} - {name}", True, WHITE)
-        surface.blit(t_name, (x_pos + 14, 134))
-
-        star_txt = FONT_MED.render(f"Stella: ★ {star}", True, c2 if c2 != c1 else YELLOW)
-        surface.blit(star_txt, (x_pos + 14, 172))
-
-        hint = FONT_SMALL.render("Frecce / WASD per cambiare  |  INVIO per iniziare", True, GRAY)
-        surface.blit(hint, (x_pos + 14, 210))
-
-    # Griglia 30 squadre (6 colonne x 5 righe)
-    cols = 6
-    cell_w, cell_h = 152, 54
-    start_x = (WIDTH - cols * cell_w) // 2
-    start_y = 265
-
-    mouse_pos = pygame.mouse.get_pos()
-    for idx, (sigla, _, c1, c2, ovr, _) in enumerate(NBA_TEAMS):
-        r = idx // cols
-        c = idx % cols
-        rect = pygame.Rect(start_x + c * cell_w + 4, start_y + r * cell_h + 4, cell_w - 8, cell_h - 8)
-        is_hover = rect.collidepoint(mouse_pos)
-        is_chosen = idx == home_idx or idx == away_idx
-
-        pygame.draw.rect(surface, c1, rect, border_radius=6)
-        border_col = YELLOW if is_chosen else (WHITE if is_hover else PANEL_BG)
-        pygame.draw.rect(surface, border_col, rect, 3 if is_chosen or is_hover else 1, border_radius=6)
-
-        txt_col = c2 if c2 != c1 else WHITE
-        if sum(txt_col) > 680 and c1 == WHITE:
-            txt_col = BLACK
-        t_sig = FONT_MED.render(f"{sigla} ({ovr})", True, txt_col)
-        surface.blit(t_sig, (rect.centerx - t_sig.get_width() // 2, rect.centery - t_sig.get_height() // 2))
-
-    start_btn = pygame.Rect(WIDTH // 2 - 140, HEIGHT - 56, 280, 42)
-    pygame.draw.rect(surface, GREEN, start_btn, border_radius=8)
-    btn_txt = FONT_MED.render("GIOCA PARTITA (INVIO)", True, BLACK)
-    surface.blit(btn_txt, (start_btn.centerx - btn_txt.get_width() // 2, start_btn.centery - btn_txt.get_height() // 2))
-    return start_btn, start_x, start_y, cell_w, cell_h, cols
-
-
-def draw_hud(surface, home_idx, away_idx, home_score, away_score, time_left, shot_charging, shot_charge, status_msg):
-    # Barra punteggio in alto
-    top_panel = pygame.Rect(COURT_X, 16, COURT_W, 64)
-    pygame.draw.rect(surface, PANEL_BG, top_panel, border_radius=8)
-    pygame.draw.rect(surface, GRAY, top_panel, 2, border_radius=8)
-
-    h_sig, _, h_c1, _, _, _ = NBA_TEAMS[home_idx]
-    a_sig, _, a_c1, _, _, _ = NBA_TEAMS[away_idx]
-
-    pygame.draw.rect(surface, h_c1, (COURT_X + 12, 26, 66, 44), border_radius=6)
-    h_lbl = FONT_LARGE.render(h_sig, True, WHITE)
-    surface.blit(h_lbl, (COURT_X + 45 - h_lbl.get_width() // 2, 48 - h_lbl.get_height() // 2))
-
-    h_pts = FONT_TITLE.render(str(home_score), True, WHITE)
-    surface.blit(h_pts, (COURT_X + 94, 48 - h_pts.get_height() // 2))
-
-    mins = max(0, int(time_left) // 60)
-    secs = max(0, int(time_left) % 60)
-    clock_txt = FONT_LARGE.render(f"{mins}:{secs:02d}", True, YELLOW)
-    surface.blit(clock_txt, (WIDTH // 2 - clock_txt.get_width() // 2, 48 - clock_txt.get_height() // 2))
-
-    a_pts = FONT_TITLE.render(str(away_score), True, WHITE)
-    surface.blit(a_pts, (COURT_X + COURT_W - 94 - a_pts.get_width(), 48 - a_pts.get_height() // 2))
-
-    pygame.draw.rect(surface, a_c1, (COURT_X + COURT_W - 78, 26, 66, 44), border_radius=6)
-    a_lbl = FONT_LARGE.render(a_sig, True, WHITE)
-    surface.blit(a_lbl, (COURT_X + COURT_W - 45 - a_lbl.get_width() // 2, 48 - a_lbl.get_height() // 2))
-
-    # Messaggio evento (canestro, rubata, ecc.)
-    if status_msg:
-        msg_surf = FONT_MED.render(status_msg, True, YELLOW)
-        surface.blit(msg_surf, (WIDTH // 2 - msg_surf.get_width() // 2, COURT_Y + 6))
-
-    # Barra di tiro
-    if shot_charging:
-        bar_w, bar_h = 180, 14
-        bx = WIDTH // 2 - bar_w // 2
-        by = COURT_Y + COURT_H - 28
-        pygame.draw.rect(surface, BLACK, (bx - 2, by - 2, bar_w + 4, bar_h + 4), border_radius=4)
-        pygame.draw.rect(surface, RED, (bx, by, bar_w, bar_h), border_radius=4)
-        # Zona verde centrale (0.55 - 0.85)
-        green_x = bx + int(bar_w * 0.55)
-        green_w = int(bar_w * 0.30)
-        pygame.draw.rect(surface, GREEN, (green_x, by, green_w, bar_h))
-        fill_w = int(bar_w * min(1.0, shot_charge))
-        pygame.draw.rect(surface, WHITE, (bx, by, fill_w, 5))
-
-    # Legenda comandi in basso
-    help_txt = FONT_SMALL.render(
-        "P1: WASD Muovi | Q Sprint | E Passa/Rubata/Cambia | SPAZIO Tira   |   P Pausa | R Rivincita",
-        True,
-        GRAY,
-    )
-    surface.blit(help_txt, (WIDTH // 2 - help_txt.get_width() // 2, HEIGHT - 28))
-
-
-def ai_update_team(players, opponents, ball, target_hoop, is_home_team):
-    ball_owner = ball.owner
-    team_has_ball = ball_owner in players
-
-    # Scegli il giocatore AI più adatto ad agire
-    leader = ball_owner if team_has_ball else min(players, key=lambda p: math.hypot(p.x - ball.x, p.y - ball.y))
-
-    for idx, p in enumerate(players):
-        p.update_timers()
-        if p == leader:
-            if team_has_ball:
-                dist_hoop = math.hypot(p.x - target_hoop[0], p.y - target_hoop[1])
-                if dist_hoop < 165 or (dist_hoop < 275 and random.random() < 0.012):
-                    three = is_three_pointer(p)
-                    prob = min(0.82, p.shoot_skill * (0.78 if not three else 0.58) + random.uniform(-0.12, 0.14))
-                    ball.start_shot(target_hoop, random.random() < prob, 3 if three else 2, p)
-                else:
-                    # Guida verso il ferro con leggero movimento laterale
-                    jitter_y = math.sin(pygame.time.get_ticks() * 0.004 + idx) * 35
-                    p.move_toward(target_hoop[0] + (-90 if is_home_team else 90), target_hoop[1] + jitter_y)
-            else:
-                # Vai verso la palla vagante o prova a rubarla
-                p.move_toward(ball.x, ball.y)
-                if ball_owner and ball_owner not in players and p.steal_cooldown == 0:
-                    if math.hypot(p.x - ball_owner.x, p.y - ball_owner.y) < p.radius + ball_owner.radius + 6:
-                        p.steal_cooldown = 45
-                        if random.random() < 0.22:
-                            ball.attach(p)
-        else:
-            # Compagni: spaziature offensive o marcatura difensiva
-            if team_has_ball:
-                lane_x = target_hoop[0] + (-170 if is_home_team else 170) + (idx * 35 if is_home_team else -idx * 35)
-                lane_y = COURT_Y + 95 + idx * 145
-                p.move_toward(lane_x, lane_y)
-            else:
-                opp = opponents[idx % len(opponents)]
-                def_x = (opp.x + target_hoop[0]) * 0.5
-                def_y = (opp.y + target_hoop[1]) * 0.5
-                p.move_toward(def_x, def_y)
-
-
-def pass_to_teammate(active_player, teammates, ball):
-    candidates = [t for t in teammates if t != active_player]
-    if not candidates:
-        return active_player
-    target = max(candidates, key=lambda t: math.hypot(t.x - active_player.x, t.y - active_player.y))
-    ball.start_pass(target)
-    return target
-
-
-def switch_or_steal(controlled_idx, players, opponents, ball):
-    ball_owner = ball.owner
-    curr = players[controlled_idx]
-
-    # Se l'avversario ha palla vicino, tenta rubata
-    if ball_owner and ball_owner in opponents and curr.steal_cooldown == 0:
-        if math.hypot(curr.x - ball_owner.x, curr.y - ball_owner.y) < curr.radius + ball_owner.radius + 10:
-            curr.steal_cooldown = 38
-            if random.random() < 0.34:
-                ball.attach(curr)
-                return controlled_idx, "RUBATA!"
-
-    # Altrimenti passa al giocatore più vicino alla palla
-    best_idx = min(range(len(players)), key=lambda i: math.hypot(players[i].x - ball.x, players[i].y - ball.y))
-    return best_idx, None
-
-
-def main():
-    state = "SELECT"  # SELECT, PLAYING, PAUSED, GAMEOVER
-    home_idx = 13  # LAL
-    away_idx = 1   # BOS
-    active_slot = 0
-    two_player = False
-
-    home_players = []
-    away_players = []
-    ball = Ball()
-    p1_ctrl = 0
-    p2_ctrl = 0
-
-    home_score = 0
-    away_score = 0
-    match_duration = 120.0  # 2 minuti arcade
-    time_left = match_duration
-
-    shot_charging = False
-    shot_charge = 0.0
-    status_msg = ""
-    status_timer = 0
-
-    def start_new_match():
-        nonlocal home_players, away_players, ball, p1_ctrl, p2_ctrl, home_score, away_score, time_left, shot_charging, shot_charge, status_msg, status_timer, state
-        home_players, away_players = create_lineups(home_idx, away_idx)
-        ball = Ball()
-        ball.attach(home_players[0])
-        p1_ctrl = 0
-        p2_ctrl = 0
-        home_score = 0
-        away_score = 0
-        time_left = match_duration
-        shot_charging = False
-        shot_charge = 0.0
-        status_msg = "PALLA A DUE!"
-        status_timer = 75
-        state = "PLAYING"
-
-    while True:
-        CLOCK.tick(60)
-
-        for event in pygame.event.get():
-            if event.type == pygame.QUIT:
-                pygame.quit()
-                sys.exit()
-
-            if event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_ESCAPE:
-                    if state in ("PLAYING", "PAUSED", "GAMEOVER"):
-                        state = "SELECT"
-                    else:
-                        pygame.quit()
-                        sys.exit()
-
-                if state == "SELECT":
-                    if event.key == pygame.K_TAB:
-                        two_player = not two_player
-                    elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
-                        start_new_match()
-                    elif event.key in (pygame.K_LEFT, pygame.K_a):
-                        if active_slot == 0:
-                            home_idx = (home_idx - 1) % len(NBA_TEAMS)
-                        else:
-                            away_idx = (away_idx - 1) % len(NBA_TEAMS)
-                    elif event.key in (pygame.K_RIGHT, pygame.K_d):
-                        if active_slot == 0:
-                            home_idx = (home_idx + 1) % len(NBA_TEAMS)
-                        else:
-                            away_idx = (away_idx + 1) % len(NBA_TEAMS)
-                    elif event.key in (pygame.K_UP, pygame.K_DOWN, pygame.K_w, pygame.K_s):
-                        active_slot = 1 - active_slot
-
-                elif state in ("PLAYING", "PAUSED"):
-                    if event.key == pygame.K_p:
-                        state = "PAUSED" if state == "PLAYING" else "PLAYING"
-                    elif event.key == pygame.K_r:
-                        start_new_match()
-
-                if state == "PLAYING":
-                    if event.key in (pygame.K_SPACE, pygame.K_f):
-                        if ball.owner in home_players and not shot_charging:
-                            shot_charging = True
-                            shot_charge = 0.0
-                    elif event.key in (pygame.K_e, pygame.K_LSHIFT):
-                        if ball.owner in home_players:
-                            new_owner = pass_to_teammate(ball.owner, home_players, ball)
-                            p1_ctrl = home_players.index(new_owner)
-                        else:
-                            p1_ctrl, msg = switch_or_steal(p1_ctrl, home_players, away_players, ball)
-                            if msg:
-                                status_msg = msg
-                                status_timer = 50
-
-                    if two_player:
-                        if event.key == pygame.K_RETURN and ball.owner in away_players:
-                            three = is_three_pointer(ball.owner)
-                            prob = min(0.84, ball.owner.shoot_skill * (0.80 if not three else 0.60) + random.uniform(-0.1, 0.15))
-                            ball.start_shot(LEFT_HOOP, random.random() < prob, 3 if three else 2, ball.owner)
-                        elif event.key in (pygame.K_RSHIFT, pygame.K_SLASH):
-                            if ball.owner in away_players:
-                                new_owner = pass_to_teammate(ball.owner, away_players, ball)
-                                p2_ctrl = away_players.index(new_owner)
-                            else:
-                                p2_ctrl, msg = switch_or_steal(p2_ctrl, away_players, home_players, ball)
-                                if msg:
-                                    status_msg = msg
-                                    status_timer = 50
-
-                elif state == "GAMEOVER":
-                    if event.key == pygame.K_r:
-                        start_new_match()
-
-            if event.type == pygame.KEYUP and state == "PLAYING":
-                if event.key in (pygame.K_SPACE, pygame.K_f) and shot_charging:
-                    shot_charging = False
-                    shooter = ball.owner if ball.owner in home_players else home_players[p1_ctrl]
-                    if ball.owner == shooter:
-                        in_green = 0.55 <= shot_charge <= 0.85
-                        three = is_three_pointer(shooter)
-                        base_prob = shooter.shoot_skill * (0.78 if not three else 0.58)
-                        bonus = 0.25 if in_green else (-0.28 if shot_charge > 0.92 or shot_charge < 0.25 else 0.0)
-                        will_score = random.random() < max(0.05, min(0.96, base_prob + bonus))
-                        ball.start_shot(RIGHT_HOOP, will_score, 3 if three else 2, shooter)
-                    shot_charge = 0.0
-
-            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and state == "SELECT":
-                start_btn, start_x, start_y, cell_w, cell_h, cols = draw_team_selector(
-                    SCREEN, home_idx, away_idx, active_slot, two_player
-                )
-                mx, my = event.pos
-                if start_btn.collidepoint(mx, my):
-                    start_new_match()
-                else:
-                    for idx in range(len(NBA_TEAMS)):
-                        r = idx // cols
-                        c = idx % cols
-                        rect = pygame.Rect(start_x + c * cell_w + 4, start_y + r * cell_h + 4, cell_w - 8, cell_h - 8)
-                        if rect.collidepoint(mx, my):
-                            if active_slot == 0:
-                                home_idx = idx
-                            else:
-                                away_idx = idx
-                            break
-
-        if state == "SELECT":
-            draw_team_selector(SCREEN, home_idx, away_idx, active_slot, two_player)
-            pygame.display.flip()
-            continue
-
-        if state == "PLAYING":
-            time_left -= 1.0 / 60.0
-            if time_left <= 0:
-                time_left = 0.0
-                state = "GAMEOVER"
-
-            if status_timer > 0:
-                status_timer -= 1
-                if status_timer == 0:
-                    status_msg = ""
-
-            if shot_charging:
-                shot_charge += 0.022
-                if shot_charge >= 1.0:
-                    # Rilascio automatico se si tiene premuto troppo
-                    shot_charging = False
-                    if ball.owner in home_players:
-                        three = is_three_pointer(ball.owner)
-                        ball.start_shot(RIGHT_HOOP, random.random() < 0.25, 3 if three else 2, ball.owner)
-                    shot_charge = 0.0
-
-            # Controllo Giocatore 1 (Casa)
-            keys = pygame.key.get_pressed()
-            p1_dx = (1 if keys[pygame.K_d] else 0) - (1 if keys[pygame.K_a] else 0)
-            p1_dy = (1 if keys[pygame.K_s] else 0) - (1 if keys[pygame.K_w] else 0)
-            p1_sprint = keys[pygame.K_q]
-
-            if ball.owner in home_players:
-                p1_ctrl = home_players.index(ball.owner)
-
-            p1 = home_players[p1_ctrl]
-            p1.update_timers()
-            p1.move(p1_dx, p1_dy, sprint=p1_sprint)
-
-            # Compagni di squadra Casa (AI leggera)
-            for idx, mate in enumerate(home_players):
-                if idx != p1_ctrl:
-                    mate.update_timers()
-                    if ball.owner in home_players:
-                        mate.move_toward(RIGHT_HOOP[0] - 180, COURT_Y + 100 + idx * 140)
-                    else:
-                        opp = away_players[idx % len(away_players)]
-                        mate.move_toward((opp.x + RIGHT_HOOP[0]) * 0.5, (opp.y + RIGHT_HOOP[1]) * 0.5)
-
-            # Controllo Ospiti (2P oppure CPU)
-            if two_player:
-                p2_dx = (1 if keys[pygame.K_RIGHT] else 0) - (1 if keys[pygame.K_LEFT] else 0)
-                p2_dy = (1 if keys[pygame.K_DOWN] else 0) - (1 if keys[pygame.K_UP] else 0)
-                if ball.owner in away_players:
-                    p2_ctrl = away_players.index(ball.owner)
-                p2 = away_players[p2_ctrl]
-                p2.update_timers()
-                p2.move(p2_dx, p2_dy, sprint=keys[pygame.K_RCTRL])
-                for idx, mate in enumerate(away_players):
-                    if idx != p2_ctrl:
-                        mate.update_timers()
-                        mate.move_toward(LEFT_HOOP[0] + 180, COURT_Y + 100 + idx * 140)
-            else:
-                ai_update_team(away_players, home_players, ball, LEFT_HOOP, is_home_team=False)
-
-            # Raccolta palla vagante
-            if not ball.owner and not ball.in_flight and ball.z < 12:
-                for p in home_players + away_players:
-                    if math.hypot(p.x - ball.x, p.y - ball.y) < p.radius + 10:
-                        ball.attach(p)
-                        break
-
-            event_res = ball.update()
-            if isinstance(event_res, tuple) and event_res[0] == "SCORE":
-                _, pts, is_home_shot = event_res
-                if is_home_shot:
-                    home_score += pts
-                else:
-                    away_score += pts
-                scorer_name = ball.shooter.number if ball.shooter else ""
-                status_msg = f"+{pts} {'CASA' if is_home_shot else 'OSPITI'} (#{scorer_name})!"
-                status_timer = 85
-
-                # Ripresa dal centro campo alla squadra che ha subito canestro
-                for p in home_players + away_players:
-                    p.reset_pos()
-                ball.reset_center()
-                ball.attach(away_players[0] if is_home_shot else home_players[0])
-
-            elif event_res == "MISS":
-                status_msg = "FERRO! RIMBALZO!"
-                status_timer = 55
-
-        # Disegno scena
-        draw_court(SCREEN)
-        all_players = home_players + away_players
-        for p in all_players:
-            is_ctrl = (p == home_players[p1_ctrl]) or (two_player and p == away_players[p2_ctrl])
-            p.draw(SCREEN, ball.owner == p, is_ctrl)
-        ball.draw(SCREEN)
-        draw_hud(SCREEN, home_idx, away_idx, home_score, away_score, time_left, shot_charging, shot_charge, status_msg)
-
-        if state == "PAUSED":
-            overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
-            overlay.fill((0, 0, 0, 150))
-            SCREEN.blit(overlay, (0, 0))
-            p_txt = FONT_TITLE.render("PAUSA - PREMI P PER RIPRENDERE", True, YELLOW)
-            SCREEN.blit(p_txt, (WIDTH // 2 - p_txt.get_width() // 2, HEIGHT // 2 - 20))
-
-        elif state == "GAMEOVER":
-            overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
-            overlay.fill((0, 0, 0, 175))
-            SCREEN.blit(overlay, (0, 0))
-
-            h_sig, h_name, _, _, _, _ = NBA_TEAMS[home_idx]
-            a_sig, a_name, _, _, _, _ = NBA_TEAMS[away_idx]
-            if home_score > away_score:
-                win_str = f"VINCE {h_name.upper()} ({home_score} - {away_score})"
-            elif away_score > home_score:
-                win_str = f"VINCE {a_name.upper()} ({away_score} - {home_score})"
-            else:
-                win_str = f"PAREGGIO ({home_score} - {away_score})"
-
-            w_surf = FONT_TITLE.render(win_str, True, YELLOW)
-            SCREEN.blit(w_surf, (WIDTH // 2 - w_surf.get_width() // 2, HEIGHT // 2 - 55))
-
-            r_surf = FONT_MED.render("Premi R per la rivincita  |  ESC per cambiare squadre", True, WHITE)
-            SCREEN.blit(r_surf, (WIDTH // 2 - r_surf.get_width() // 2, HEIGHT // 2 + 10))
-
-        pygame.display.flip()
-
-
-if __name__ == "__main__":
-    main()
-
-
-    while True:
-        CLOCK.tick(60)
-
-        for event in pygame.event.get():
-            if event.type == pygame.QUIT:
-                pygame.quit()
-                sys.exit()
-
-            if event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_ESCAPE:
-                    if state in ("PLAYING", "PAUSED", "GAMEOVER"):
-                        state = "SELECT"
-                    else:
-                        pygame.quit()
-                        sys.exit()
-
-                if state == "SELECT":
-                    if event.key == pygame.K_TAB:
-                        two_player = not two_player
-                    elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
-                        start_new_match()
-                    elif event.key in (pygame.K_LEFT, pygame.K_a):
-                        if active_slot == 0:
-                            home_idx = (home_idx - 1) % len(NBA_TEAMS)
-                        else:
-                            away_idx = (away_idx - 1) % len(NBA_TEAMS)
-                    elif event.key in (pygame.K_RIGHT, pygame.K_d):
-                        if active_slot == 0:
-                            home_idx = (home_idx + 1) % len(NBA_TEAMS)
-                        else:
-                            away_idx = (away_idx + 1) % len(NBA_TEAMS)
-                    elif event.key in (pygame.K_UP, pygame.K_DOWN, pygame.K_w, pygame.K_s):
-                        active_slot = 1 - active_slot
-
-                elif state in ("PLAYING", "PAUSED"):
-                    if event.key == pygame.K_p:
-                        state = "PAUSED" if state == "PLAYING" else "PLAYING"
-                    elif event.key == pygame.K_r:
-                        start_new_match()
-
-                if state == "PLAYING":
-                    if event.key in (pygame.K_SPACE, pygame.K_f):
-                        if ball.owner in home_players and not shot_charging:
-                            shot_charging = True
-                            shot_charge = 0.0
-                    elif event.key in (pygame.K_e, pygame.K_LSHIFT):
-                        if ball.owner in home_players:
-                            new_owner = pass_to_teammate(ball.owner, home_players, ball)
-                            p1_ctrl = home_players.index(new_owner)
-                        else:
-                            p1_ctrl, msg = switch_or_steal(p1_ctrl, home_players, away_players, ball)
-                            if msg:
-                                status_msg = msg
-                                status_timer = 50
-
-                    if two_player:
-                        if event.key == pygame.K_RETURN and ball.owner in away_players:
-                            three = is_three_pointer(ball.owner)
-                            prob = min(0.84, ball.owner.shoot_skill * (0.80 if not three else 0.60) + random.uniform(-0.1, 0.15))
-                            ball.start_shot(LEFT_HOOP, random.random() < prob, 3 if three else 2, ball.owner)
-                        elif event.key in (pygame.K_RSHIFT, pygame.K_SLASH):
-                            if ball.owner in away_players:
-                                new_owner = pass_to_teammate(ball.owner, away_players, ball)
-                                p2_ctrl = away_players.index(new_owner)
-                            else:
-                                p2_ctrl, msg = switch_or_steal(p2_ctrl, away_players, home_players, ball)
-                                if msg:
-                                    status_msg = msg
-                                    status_timer = 50
-
-                elif state == "GAMEOVER":
-                    if event.key == pygame.K_r:
-                        start_new_match()
-
-            if event.type == pygame.KEYUP and state == "PLAYING":
-                if event.key in (pygame.K_SPACE, pygame.K_f) and shot_charging:
-                    shot_charging = False
-                    shooter = ball.owner if ball.owner in home_players else home_players[p1_ctrl]
-                    if ball.owner == shooter:
-                        in_green = 0.55 <= shot_charge <= 0.85
-                        three = is_three_pointer(shooter)
-                        base_prob = shooter.shoot_skill * (0.78 if not three else 0.58)
-                        bonus = 0.25 if in_green else (-0.28 if shot_charge > 0.92 or shot_charge < 0.25 else 0.0)
-                        will_score = random.random() < max(0.05, min(0.96, base_prob + bonus))
-                        ball.start_shot(RIGHT_HOOP, will_score, 3 if three else 2, shooter)
-                    shot_charge = 0.0
-
-            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and state == "SELECT":
-                start_btn, start_x, start_y, cell_w, cell_h, cols = draw_team_selector(
-                    SCREEN, home_idx, away_idx, active_slot, two_player
-                )
-                mx, my = event.pos
-                if start_btn.collidepoint(mx, my):
-                    start_new_match()
-                else:
-                    for idx in range(len(NBA_TEAMS)):
-                        r = idx // cols
-                        c = idx % cols
-                        rect = pygame.Rect(start_x + c * cell_w + 4, start_y + r * cell_h + 4, cell_w - 8, cell_h - 8)
-                        if rect.collidepoint(mx, my):
-                            if active_slot == 0:
-                                home_idx = idx
-                            else:
-                                away_idx = idx
-                            break
-
-        if state == "SELECT":
-            draw_team_selector(SCREEN, home_idx, away_idx, active_slot, two_player)
-            pygame.display.flip()
-            continue
-
-        if state == "PLAYING":
-            time_left -= 1.0 / 60.0
-            if time_left <= 0:
-                time_left = 0.0
-                state = "GAMEOVER"
-
-            if status_timer > 0:
-                status_timer -= 1
-                if status_timer == 0:
-                    status_msg = ""
-
-            if shot_charging:
-                shot_charge += 0.022
-                if shot_charge >= 1.0:
-                    # Rilascio automatico se si tiene premuto troppo
-                    shot_charging = False
-                    if ball.owner in home_players:
-                        three = is_three_pointer(ball.owner)
-                        ball.start_shot(RIGHT_HOOP, random.random() < 0.25, 3 if three else 2, ball.owner)
-                    shot_charge = 0.0
-
-            # Controllo Giocatore 1 (Casa)
-            keys = pygame.key.get_pressed()
-            p1_dx = (1 if keys[pygame.K_d] else 0) - (1 if keys[pygame.K_a] else 0)
-            p1_dy = (1 if keys[pygame.K_s] else 0) - (1 if keys[pygame.K_w] else 0)
-            p1_sprint = keys[pygame.K_q]
-
-            if ball.owner in home_players:
-                p1_ctrl = home_players.index(ball.owner)
-
-            p1 = home_players[p1_ctrl]
-            p1.update_timers()
-            p1.move(p1_dx, p1_dy, sprint=p1_sprint)
-
-            # Compagni di squadra Casa (AI leggera)
-            for idx, mate in enumerate(home_players):
-                if idx != p1_ctrl:
-                    mate.update_timers()
-                    if ball.owner in home_players:
-                        mate.move_toward(RIGHT_HOOP[0] - 180, COURT_Y + 100 + idx * 140)
-                    else:
-                        opp = away_players[idx % len(away_players)]
-                        mate.move_toward((opp.x + RIGHT_HOOP[0]) * 0.5, (opp.y + RIGHT_HOOP[1]) * 0.5)
-
-            # Controllo Ospiti (2P oppure CPU)
-            if two_player:
-                p2_dx = (1 if keys[pygame.K_RIGHT] else 0) - (1 if keys[pygame.K_LEFT] else 0)
-                p2_dy = (1 if keys[pygame.K_DOWN] else 0) - (1 if keys[pygame.K_UP] else 0)
-                if ball.owner in away_players:
-                    p2_ctrl = away_players.index(ball.owner)
-                p2 = away_players[p2_ctrl]
-                p2.update_timers()
-                p2.move(p2_dx, p2_dy, sprint=keys[pygame.K_RCTRL])
-                for idx, mate in enumerate(away_players):
-                    if idx != p2_ctrl:
-                        mate.update_timers()
-                        mate.move_toward(LEFT_HOOP[0] + 180, COURT_Y + 100 + idx * 140)
-            else:
-                ai_update_team(away_players, home_players, ball, LEFT_HOOP, is_home_team=False)
-
-            # Raccolta palla vagante
-            if not ball.owner and not ball.in_flight and ball.z < 12:
-                for p in home_players + away_players:
-                    if math.hypot(p.x - ball.x, p.y - ball.y) < p.radius + 10:
-                        ball.attach(p)
-                        break
-
-            event_res = ball.update()
-            if isinstance(event_res, tuple) and event_res[0] == "SCORE":
-                _, pts, is_home_shot = event_res
-                if is_home_shot:
-                    home_score += pts
-                else:
-                    away_score += pts
-                scorer_name = ball.shooter.number if ball.shooter else ""
-                status_msg = f"+{pts} {'CASA' if is_home_shot else 'OSPITI'} (#{scorer_name})!"
-                status_timer = 85
-
-                # Ripresa dal centro campo alla squadra che ha subito canestro
-                for p in home_players + away_players:
-                    p.reset_pos()
-                ball.reset_center()
-                ball.attach(away_players[0] if is_home_shot else home_players[0])
-
-            elif event_res == "MISS":
-                status_msg = "FERRO! RIMBALZO!"
-                status_timer = 55
-
-        # Disegno scena
-        draw_court(SCREEN)
-        all_players = home_players + away_players
-        for p in all_players:
-            is_ctrl = (p == home_players[p1_ctrl]) or (two_player and p == away_players[p2_ctrl])
-            p.draw(SCREEN, ball.owner == p, is_ctrl)
-        ball.draw(SCREEN)
-        draw_hud(SCREEN, home_idx, away_idx, home_score, away_score, time_left, shot_charging, shot_charge, status_msg)
-
-        if state == "PAUSED":
-            overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
-            overlay.fill((0, 0, 0, 150))
-            SCREEN.blit(overlay, (0, 0))
-            p_txt = FONT_TITLE.render("PAUSA - PREMI P PER RIPRENDERE", True, YELLOW)
-            SCREEN.blit(p_txt, (WIDTH // 2 - p_txt.get_width() // 2, HEIGHT // 2 - 20))
-
-        elif state == "GAMEOVER":
-            overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
-            overlay.fill((0, 0, 0, 175))
-            SCREEN.blit(overlay, (0, 0))
-
-            h_sig, h_name, _, _, _, _ = NBA_TEAMS[home_idx]
-            a_sig, a_name, _, _, _, _ = NBA_TEAMS[away_idx]
-            if home_score > away_score:
-                win_str = f"VINCE {h_name.upper()} ({home_score} - {away_score})"
-            elif away_score > home_score:
-                win_str = f"VINCE {a_name.upper()} ({away_score} - {home_score})"
-            else:
-                win_str = f"PAREGGIO ({home_score} - {away_score})"
-
-            w_surf = FONT_TITLE.render(win_str, True, YELLOW)
-            SCREEN.blit(w_surf, (WIDTH // 2 - w_surf.get_width() // 2, HEIGHT // 2 - 55))
-
-            r_surf = FONT_MED.render("Premi R per la rivincita  |  ESC per cambiare squadre", True, WHITE)
-            SCREEN.blit(r_surf, (WIDTH // 2 - r_surf.get_width() // 2, HEIGHT // 2 + 10))
-
-        pygame.display.flip()
-
-
-if __name__ == "__main__":
-    main()
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>NBA 2K Arcade Mobile</title>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #191c23; color: #fff; font-family: Arial, sans-serif; overflow: hidden; }
+  #app { display: flex; flex-direction: column; width: 100%; height: 100%; }
+  #topBar { display: flex; justify-content: space-between; align-items: center; background: #262b36; padding: 6px 12px; border-bottom: 1px solid #3c4354; font-size: 13px; gap: 8px; }
+  .scoreBox { display: flex; align-items: center; gap: 8px; font-weight: bold; }
+  .badge { padding: 3px 7px; border-radius: 5px; font-size: 12px; }
+  #clock { color: #f5d232; font-size: 16px; font-weight: bold; }
+  #canvasWrap { position: relative; flex: 1; width: 100%; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; }
+  #selectScreen { position: absolute; inset: 0; background: #191c23; display: flex; flex-direction: column; padding: 10px; gap: 8px; overflow-y: auto; touch-action: pan-y; }
+  .selHeader { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
+  .selCards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .card { background: #262b36; border: 2px solid #3c4354; border-radius: 8px; padding: 8px; }
+  .card.active { border-color: #f5d232; }
+  .grid30 { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 5px; }
+  .teamBtn { border: 2px solid transparent; border-radius: 6px; padding: 6px 4px; font-weight: bold; font-size: 12px; text-align: center; cursor: pointer; touch-action: manipulation; }
+  .teamBtn.chosen { border-color: #f5d232; }
+  .playBtn { background: #28dc5a; color: #0f0f14; border: none; border-radius: 8px; padding: 10px 16px; font-weight: bold; font-size: 15px; cursor: pointer; touch-action: manipulation; }
+  .smallBtn { background: #343b4b; color: #fff; border: 1px solid #556078; border-radius: 6px; padding: 6px 10px; font-size: 12px; font-weight: bold; cursor: pointer; touch-action: manipulation; }
+  #touchControls { position: absolute; inset: 0; pointer-events: none; display: none; }
+  #joyZone { position: absolute; left: 16px; bottom: 16px; width: 124px; height: 124px; border-radius: 50%; background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.22); pointer-events: auto; }
+  #joyKnob { position: absolute; left: 37px; top: 37px; width: 50px; height: 50px; border-radius: 50%; background: rgba(245,210,50,0.85); border: 2px solid #fff; }
+  #btnGroup { position: absolute; right: 14px; bottom: 16px; display: flex; flex-direction: column; gap: 10px; pointer-events: auto; }
+  .actRow { display: flex; gap: 10px; justify-content: flex-end; }
+  .padBtn { width: 76px; height: 56px; border-radius: 14px; border: 2px solid rgba(255,255,255,0.35); font-weight: bold; font-size: 12px; color: #fff; display: flex; align-items: center; justify-content: center; text-align: center; }
+  #btnShoot { background: rgba(220, 50, 50, 0.85); width: 92px; height: 64px; font-size: 14px; }
+  #btnPass { background: rgba(45, 130, 230, 0.85); }
+  #btnSprint { background: rgba(40, 220, 90, 0.8); color: #0f0f14; }
+  #overlayMsg { position: absolute; inset: 0; background: rgba(0,0,0,0.72); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 20px; pointer-events: auto; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="topBar">
+    <div class="scoreBox">
+      <span id="hBadge" class="badge">LAL</span>
+      <span id="hScore" style="font-size:18px;">0</span>
+    </div>
+    <div id="clock">02:00</div>
+    <div class="scoreBox">
+      <span id="aScore" style="font-size:18px;">0</span>
+      <span id="aBadge" class="badge">BOS</span>
+      <button class="smallBtn" id="btnMenu">Squadre</button>
+    </div>
+  </div>
+
+  <div id="canvasWrap">
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="touchControls">
+      <div id="joyZone"><div id="joyKnob"></div></div>
+      <div id="btnGroup">
+        <div class="actRow">
+          <div class="padBtn" id="btnSprint">SPRINT</div>
+          <div class="padBtn" id="btnPass">PASSA / RUBA</div>
+        </div>
+        <div class="actRow">
+          <div class="padBtn" id="btnShoot">TIRO</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="overlayMsg">
+      <div id="endTitle" style="font-size:24px;font-weight:bold;color:#f5d232;">FINE PARTITA</div>
+      <div id="endSub" style="font-size:15px;"></div>
+      <button class="playBtn" id="btnRematch">RIVINCITA</button>
+    </div>
+
+    <div id="selectScreen">
+      <div class="selHeader">
+        <div style="font-weight:bold;font-size:16px;color:#f5d232;">NBA ARCADE - 30 SQUADRE</div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button class="smallBtn" id="btnSlot">Seleziona: CASA</button>
+          <button class="playBtn" id="btnStart">GIOCA</button>
+        </div>
+      </div>
+      <div class="selCards">
+        <div class="card active" id="cardHome">
+          <div style="font-size:11px;color:#aaa;">CASA (TU)</div>
+          <div id="homeTitle" style="font-size:15px;font-weight:bold;margin-top:2px;"></div>
+          <div id="homeStar" style="font-size:12px;color:#f5d232;margin-top:2px;"></div>
+        </div>
+        <div class="card" id="cardAway">
+          <div style="font-size:11px;color:#aaa;">OSPITI (CPU)</div>
+          <div id="awayTitle" style="font-size:15px;font-weight:bold;margin-top:2px;"></div>
+          <div id="awayStar" style="font-size:12px;color:#f5d232;margin-top:2px;"></div>
+        </div>
+      </div>
+      <div class="grid30" id="teamsGrid"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const NBA_TEAMS = [
+  ["ATL","Atlanta Hawks","#e14434","#c4d600",82,"T. Young"],
+  ["BOS","Boston Celtics","#007a33","#ffffff",94,"J. Tatum"],
+  ["BKN","Brooklyn Nets","#141414","#ffffff",79,"C. Thomas"],
+  ["CHA","Charlotte Hornets","#1d1160","#00788c",80,"L. Ball"],
+  ["CHI","Chicago Bulls","#ce1141","#141414",81,"Z. LaVine"],
+  ["CLE","Cleveland Cavaliers","#860038","#fdbb30",90,"D. Mitchell"],
+  ["DAL","Dallas Mavericks","#0053bc","#bbc4ca",91,"L. Doncic"],
+  ["DEN","Denver Nuggets","#0d2240","#ffc627",92,"N. Jokic"],
+  ["DET","Detroit Pistons","#c8102e","#1d428a",80,"C. Cunningham"],
+  ["GSW","Golden State Warriors","#1d428a","#ffc72c",89,"S. Curry"],
+  ["HOU","Houston Rockets","#ce1141","#1e1e1e",85,"A. Sengun"],
+  ["IND","Indiana Pacers","#002d62","#fdbb30",86,"T. Haliburton"],
+  ["LAC","LA Clippers","#c8102e","#1d4294",85,"K. Leonard"],
+  ["LAL","Los Angeles Lakers","#552582","#fdb927",89,"L. James"],
+  ["MEM","Memphis Grizzlies","#5d76a9","#12173f",87,"J. Morant"],
+  ["MIA","Miami Heat","#98002e","#f9a01b",85,"J. Butler"],
+  ["MIL","Milwaukee Bucks","#00471b","#f0ebd2",90,"G. Antetokounmpo"],
+  ["MIN","Minnesota Timberwolves","#0c2340","#78be20",90,"A. Edwards"],
+  ["NOP","New Orleans Pelicans","#001641","#e13a3e",84,"Z. Williamson"],
+  ["NYK","New York Knicks","#006bb6","#f58426",91,"J. Brunson"],
+  ["OKC","Oklahoma City Thunder","#007dc3","#ef3b24",93,"S. Gilgeous-Alexander"],
+  ["ORL","Orlando Magic","#007dc5","#c4ced3",86,"P. Banchero"],
+  ["PHI","Philadelphia 76ers","#006bb6","#ed174c",88,"J. Embiid"],
+  ["PHX","Phoenix Suns","#1d1160","#e55f20",89,"K. Durant"],
+  ["POR","Portland Trail Blazers","#e03a3e","#141414",79,"A. Simons"],
+  ["SAC","Sacramento Kings","#5b2b82","#63717a",86,"D. Fox"],
+  ["SAS","San Antonio Spurs","#c4ced3","#141414",84,"V. Wembanyama"],
+  ["TOR","Toronto Raptors","#ce1141","#141414",80,"S. Barnes"],
+  ["UTA","Utah Jazz","#002b5c","#f9a01b",79,"L. Markkanen"],
+  ["WAS","Washington Wizards","#002b5c","#e31837",77,"J. Poole"]
+];
+
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+const selectScreen = document.getElementById("selectScreen");
+const touchControls = document.getElementById("touchControls");
+const overlayMsg = document.getElementById("overlayMsg");
+
+let homeIdx = 13, awayIdx = 1, activeSlot = 0;
+let state = "SELECT";
+let homeScore = 0, awayScore = 0, timeLeft = 120;
+let homePlayers = [], awayPlayers = [], ball = null, p1Ctrl = 0;
+let shotCharging = false, shotCharge = 0;
+let statusMsg = "", statusTimer = 0;
+let joyVec = { x: 0, y: 0 }, sprintHeld = false;
+const keys = {};
+
+function resizeCanvas() {
+  const wrap = document.getElementById("canvasWrap");
+  canvas.width = wrap.clientWidth;
+  canvas.height = wrap.clientHeight;
+}
+window.addEventListener("resize", resizeCanvas);
+resizeCanvas();
+
+function courtRect() {
+  const padX = Math.max(14, canvas.width * 0.03);
+  const padTop = 10;
+  const padBot = 10;
+  return {
+    x: padX,
+    y: padTop,
+    w: Math.max(220, canvas.width - padX * 2),
+    h: Math.max(160, canvas.height - padTop - padBot)
+  };
+}
+
+function hoops(r) {
+  return {
+    left: { x: r.x + Math.min(36, r.w * 0.07), y: r.y + r.h / 2 },
+    right: { x: r.x + r.w - Math.min(36, r.w * 0.07), y: r.y + r.h / 2 }
+  };
+}
+
+class Player {
+  constructor(rx, ry, teamIdx, isHome, num, isStar=false) {
+    this.rx = rx; this.ry = ry;
+    this.teamIdx = teamIdx; this.isHome = isHome;
+    this.num = num; this.isStar = isStar;
+    const t = NBA_TEAMS[teamIdx];
+    this.color = t[2]; this.trim = t[3];
+    const ovr = t[4] + (isStar ? 4 : 0);
+    this.baseSpd = 2.4 + (ovr - 75) * 0.036;
+    this.shootSkill = Math.min(0.95, ovr / 100);
+    this.rad = isStar ? 13 : 11;
+    this.stealCd = 0; this.stamina = 100;
+    this.x = 0; this.y = 0;
+    this.resetPos();
+  }
+  resetPos() {
+    const r = courtRect();
+    this.x = r.x + r.w * this.rx;
+    this.y = r.y + r.h * this.ry;
+    this.stamina = 100;
+  }
+  move(dx, dy, sprint=false) {
+    const r = courtRect();
+    const canSprint = sprint && this.stamina > 5 && (dx !== 0 || dy !== 0);
+    const spd = canSprint ? this.baseSpd * 1.35 : this.baseSpd;
+    this.stamina = canSprint ? Math.max(0, this.stamina - 1.1) : Math.min(100, this.stamina + 0.35);
+    const len = Math.hypot(dx, dy);
+    if (len > 0) {
+      this.x += (dx / len) * spd;
+      this.y += (dy / len) * spd;
+    }
+    this.x = Math.max(r.x + this.rad + 4, Math.min(r.x + r.w - this.rad - 4, this.x));
+    this.y = Math.max(r.y + this.rad + 4, Math.min(r.y + r.h - this.rad - 4, this.y));
+  }
+  moveToward(tx, ty, sprint=false) {
+    const dx = tx - this.x, dy = ty - this.y;
+    if (Math.hypot(dx, dy) > 3) this.move(dx, dy, sprint);
+  }
+  draw(hasBall, isCtrl) {
+    if (isCtrl) {
+      ctx.beginPath(); ctx.arc(this.x, this.y, this.rad + 4, 0, Math.PI * 2);
+      ctx.strokeStyle = "#f5d232"; ctx.lineWidth = 2; ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(this.x, this.y, this.rad, 0, Math.PI * 2);
+    ctx.fillStyle = this.color; ctx.fill();
+    ctx.strokeStyle = this.trim; ctx.lineWidth = 2; ctx.stroke();
+
+    ctx.fillStyle = "#ffffff"; ctx.font = "bold 10px Arial";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(String(this.num), this.x, this.y);
+
+    if (this.isStar) {
+      ctx.fillStyle = "#f5d232"; ctx.font = "bold 11px Arial";
+      ctx.fillText("★", this.x, this.y - this.rad - 7);
+    }
+    if (hasBall) {
+      ctx.beginPath(); ctx.arc(this.x, this.y + this.rad + 4, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#eb6e19"; ctx.fill();
+    }
+  }
+}
+
+class Ball {
+  constructor() {
+    this.owner = null; this.inFlight = false; this.flightType = null;
+    this.start = {x:0,y:0}; this.target = {x:0,y:0}; this.targetPlayer = null;
+    this.progress = 0; this.willScore = false; this.pts = 2; this.shooter = null;
+    this.vx = 0; this.vy = 0; this.z = 0;
+    const r = courtRect();
+    this.x = r.x + r.w / 2; this.y = r.y + r.h / 2;
+  }
+  attach(p) {
+    this.owner = p; this.inFlight = false; this.flightType = null;
+    this.vx = 0; this.vy = 0; this.z = 0;
+  }
+  startPass(tp) {
+    if (!this.owner || tp === this.owner) return;
+    this.inFlight = true; this.flightType = "pass";
+    this.start = { x: this.owner.x, y: this.owner.y };
+    this.targetPlayer = tp; this.progress = 0; this.owner = null;
+  }
+  startShot(hoop, willScore, pts, shooter) {
+    if (!this.owner) return;
+    this.inFlight = true; this.flightType = "shot";
+    this.start = { x: this.owner.x, y: this.owner.y };
+    this.target = { x: hoop.x, y: hoop.y };
+    this.progress = 0; this.willScore = willScore; this.pts = pts; this.shooter = shooter;
+    this.owner = null;
+  }
+  update() {
+    if (this.owner) {
+      this.x = this.owner.x + (this.owner.isHome ? 9 : -9);
+      this.y = this.owner.y + 3;
+      this.z = Math.abs(Math.sin(performance.now() * 0.012)) * 4;
+      return null;
+    }
+    if (this.inFlight) {
+      this.progress += (this.flightType === "pass" ? 0.055 : 0.025);
+      const tx = this.flightType === "pass" && this.targetPlayer ? this.targetPlayer.x : this.target.x;
+      const ty = this.flightType === "pass" && this.targetPlayer ? this.targetPlayer.y : this.target.y;
+      const t = Math.min(1, this.progress);
+      this.x = this.start.x + (tx - this.start.x) * t;
+      this.y = this.start.y + (ty - this.start.y) * t;
+      this.z = Math.sin(t * Math.PI) * (this.flightType === "shot" ? 34 : 8);
+      if (this.progress >= 1) {
+        this.inFlight = false; this.z = 0;
+        if (this.flightType === "pass") {
+          if (this.targetPlayer) this.attach(this.targetPlayer);
+          return "PASS_DONE";
+        }
+        if (this.willScore && this.shooter) {
+          return { type: "SCORE", pts: this.pts, isHome: this.shooter.isHome };
+        }
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 1.4 + Math.random() * 1.8;
+        this.vx = Math.cos(ang) * spd; this.vy = Math.sin(ang) * spd;
+        return "MISS";
+      }
+    } else {
+      const r = courtRect();
+      this.x += this.vx; this.y += this.vy;
+      this.vx *= 0.94; this.vy *= 0.94;
+      if (this.x < r.x + 12 || this.x > r.x + r.w - 12) { this.vx *= -0.7; this.x = Math.max(r.x + 12, Math.min(r.x + r.w - 12, this.x)); }
+      if (this.y < r.y + 12 || this.y > r.y + r.h - 12) { this.vy *= -0.7; this.y = Math.max(r.y + 12, Math.min(r.y + r.h - 12, this.y)); }
+    }
+    return null;
+  }
+  draw() {
+    const rad = 6 + this.z * 0.14;
+    ctx.beginPath(); ctx.arc(this.x, this.y + 5, 5, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(25,18,10,0.45)"; ctx.fill();
+
+    ctx.beginPath(); ctx.arc(this.x, this.y - this.z, rad, 0, Math.PI * 2);
+    ctx.fillStyle = "#eb6e19"; ctx.fill();
+    ctx.strokeStyle = "#0f0f14"; ctx.lineWidth = 1.2; ctx.stroke();
+  }
+}
+
+function buildSelectorUI() {
+  const h = NBA_TEAMS[homeIdx], a = NBA_TEAMS[awayIdx];
+  document.getElementById("homeTitle").textContent = `${h[0]} - ${h[1]} (${h[4]} OVR)`;
+  document.getElementById("homeStar").textContent = `★ ${h[5]}`;
+  document.getElementById("awayTitle").textContent = `${a[0]} - ${a[1]} (${a[4]} OVR)`;
+  document.getElementById("awayStar").textContent = `★ ${a[5]}`;
+
+  document.getElementById("cardHome").classList.toggle("active", activeSlot === 0);
+  document.getElementById("cardAway").classList.toggle("active", activeSlot === 1);
+  document.getElementById("btnSlot").textContent = `Seleziona: ${activeSlot === 0 ? "CASA" : "OSPITI"}`;
+
+  const hb = document.getElementById("hBadge");
+  hb.textContent = h[0]; hb.style.background = h[2]; hb.style.color = h[3] === "#ffffff" && h[2] === "#141414" ? "#fff" : h[3];
+  const ab = document.getElementById("aBadge");
+  ab.textContent = a[0]; ab.style.background = a[2]; ab.style.color = a[3] === "#ffffff" && a[2] === "#141414" ? "#fff" : a[3];
+
+  const grid = document.getElementById("teamsGrid");
+  grid.innerHTML = "";
+  NBA_TEAMS.forEach((t, idx) => {
+    const btn = document.createElement("div");
+    btn.className = "teamBtn" + ((idx === homeIdx || idx === awayIdx) ? " chosen" : "");
+    btn.style.background = t[2];
+    btn.style.color = "#ffffff";
+    btn.textContent = `${t[0]} ${t[4]}`;
+    btn.onclick = () => {
+      if (activeSlot === 0) homeIdx = idx; else awayIdx = idx;
+      buildSelectorUI();
+    };
+    grid.appendChild(btn);
+  });
+}
+
+function startMatch() {
+  homePlayers = [
+    new Player(0.32, 0.5, homeIdx, true, 0, true),
+    new Player(0.25, 0.22, homeIdx, true, 7, false),
+    new Player(0.25, 0.78, homeIdx, true, 23, false)
+  ];
+  awayPlayers = [
+    new Player(0.68, 0.5, awayIdx, false, 1, true),
+    new Player(0.75, 0.22, awayIdx, false, 11, false),
+    new Player(0.75, 0.78, awayIdx, false, 34, false)
+  ];
+  ball = new Ball();
+  ball.attach(homePlayers[0]);
+  p1Ctrl = 0; homeScore = 0; awayScore = 0; timeLeft = 120;
+  shotCharging = false; shotCharge = 0;
+  statusMsg = "PALLA A DUE!"; statusTimer = 70;
+  state = "PLAYING";
+  selectScreen.style.display = "none";
+  overlayMsg.style.display = "none";
+  touchControls.style.display = "block";
+  updateHud();
+}
+
+function updateHud() {
+  document.getElementById("hScore").textContent = homeScore;
+  document.getElementById("aScore").textContent = awayScore;
+  const m = Math.floor(Math.max(0, timeLeft) / 60);
+  const s = Math.floor(Math.max(0, timeLeft) % 60);
+  document.getElementById("clock").textContent = `${m}:${String(s).padStart(2, "0")}`;
+}
+
+function isThree(shooter) {
+  const r = courtRect(), h = hoops(r);
+  const hoop = shooter.isHome ? h.right : h.left;
+  return Math.hypot(shooter.x - hoop.x, shooter.y - hoop.y) > r.w * 0.23;
+}
+
+function triggerPassHome() {
+  if (ball.owner && homePlayers.includes(ball.owner)) {
+    const mates = homePlayers.filter(p => p !== ball.owner);
+    const target = mates[Math.floor(Math.random() * mates.length)];
+    ball.startPass(target);
+    p1Ctrl = homePlayers.indexOf(target);
+  } else {
+    const curr = homePlayers[p1Ctrl];
+    if (ball.owner && awayPlayers.includes(ball.owner) && curr.stealCd <= 0) {
+      if (Math.hypot(curr.x - ball.owner.x, curr.y - ball.owner.y) < curr.rad + ball.owner.rad + 10) {
+        curr.stealCd = 36;
+        if (Math.random() < 0.35) {
+          ball.attach(curr);
+          statusMsg = "RUBATA!"; statusTimer = 50;
+          return;
+        }
+      }
+    }
+    let best = 0, bestD = Infinity;
+    homePlayers.forEach((p, i) => {
+      const d = Math.hypot(p.x - ball.x, p.y - ball.y);
+      if (d < bestD) { bestD = d; best = i; }
+    });
+    p1Ctrl = best;
+  }
+}
+
+function startShotHome() {
+  if (ball.owner && homePlayers.includes(ball.owner) && !shotCharging) {
+    shotCharging = true; shotCharge = 0;
+  }
+}
+
+function releaseShotHome() {
+  if (!shotCharging) return;
+  shotCharging = false;
+  const shooter = ball.owner && homePlayers.includes(ball.owner) ? ball.owner : homePlayers[p1Ctrl];
+  if (ball.owner === shooter) {
+    const r = courtRect(), h = hoops(r);
+    const three = isThree(shooter);
+    const inGreen = shotCharge >= 0.55 && shotCharge <= 0.85;
+    const base = shooter.shootSkill * (three ? 0.56 : 0.76);
+    const mod = inGreen ? 0.24 : ((shotCharge > 0.93 || shotCharge < 0.22) ? -0.26 : 0);
+    ball.startShot(h.right, Math.random() < Math.max(0.05, Math.min(0.95, base + mod)), three ? 3 : 2, shooter);
+  }
+  shotCharge = 0;
+}
+
+function updateAiAway() {
+  const r = courtRect(), h = hoops(r);
+  const hasBall = ball.owner && awayPlayers.includes(ball.owner);
+  let leader = hasBall ? ball.owner : awayPlayers[0];
+  if (!hasBall) {
+    let best = Infinity;
+    awayPlayers.forEach(p => {
+      const d = Math.hypot(p.x - ball.x, p.y - ball.y);
+      if (d < best) { best = d; leader = p; }
+    });
+  }
+  awayPlayers.forEach((p, idx) => {
+    if (p.stealCd > 0) p.stealCd--;
+    if (p === leader) {
+      if (hasBall) {
+        const dHoop = Math.hypot(p.x - h.left.x, p.y - h.left.y);
+        if (dHoop < r.w * 0.16 || (dHoop < r.w * 0.26 && Math.random() < 0.012)) {
+          const three = isThree(p);
+          const prob = Math.min(0.8, p.shootSkill * (three ? 0.56 : 0.74) + (Math.random() - 0.5) * 0.22);
+          ball.startShot(h.left, Math.random() < prob, three ? 3 : 2, p);
+        } else {
+          const jy = Math.sin(performance.now() * 0.004 + idx) * 24;
+          p.moveToward(h.left.x + r.w * 0.1, h.left.y + jy);
+        }
+      } else {
+        p.moveToward(ball.x, ball.y);
+        if (ball.owner && homePlayers.includes(ball.owner) && p.stealCd <= 0) {
+          if (Math.hypot(p.x - ball.owner.x, p.y - ball.owner.y) < p.rad + ball.owner.rad + 6) {
+            p.stealCd = 45;
+            if (Math.random() < 0.2) ball.attach(p);
+          }
+        }
+      }
+    } else {
+      if (hasBall) {
+        p.moveToward(h.left.x + r.w * 0.18, r.y + r.h * (0.22 + idx * 0.28));
+      } else {
+        const opp = homePlayers[idx % homePlayers.length];
+        p.moveToward((opp.x + h.left.x) * 0.5, (opp.y + h.left.y) * 0.5);
+      }
+    }
+  });
+}
+
+function drawCourt() {
+  const r = courtRect(), h = hoops(r);
+  ctx.fillStyle = "#191c23"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#d2a56e"; ctx.fillRect(r.x, r.y, r.w, r.h);
+
+  const pw = Math.min(120, r.w * 0.16), ph = Math.min(115, r.h * 0.36);
+  ctx.fillStyle = "#be915a";
+  ctx.fillRect(r.x, r.y + r.h / 2 - ph / 2, pw, ph);
+  ctx.fillRect(r.x + r.w - pw, r.y + r.h / 2 - ph / 2, pw, ph);
+
+  ctx.strokeStyle = "#f5f5f5"; ctx.lineWidth = 2.5;
+  ctx.strokeRect(r.x, r.y, r.w, r.h);
+  ctx.beginPath(); ctx.moveTo(r.x + r.w / 2, r.y); ctx.lineTo(r.x + r.w / 2, r.y + r.h); ctx.stroke();
+  ctx.beginPath(); ctx.arc(r.x + r.w / 2, r.y + r.h / 2, Math.min(48, r.h * 0.16), 0, Math.PI * 2); ctx.stroke();
+
+  ctx.strokeRect(r.x, r.y + r.h / 2 - ph / 2, pw, ph);
+  ctx.strokeRect(r.x + r.w - pw, r.y + r.h / 2 - ph / 2, pw, ph);
+
+  const arcR = Math.min(165, r.h * 0.42);
+  ctx.beginPath(); ctx.arc(h.left.x, h.left.y, arcR, -Math.PI * 0.44, Math.PI * 0.44); ctx.stroke();
+  ctx.beginPath(); ctx.arc(h.right.x, h.right.y, arcR, Math.PI * 0.56, Math.PI * 1.44); ctx.stroke();
+
+  [h.left, h.right].forEach((hp, i) => {
+    const bx = i === 0 ? hp.x - 9 : hp.x + 9;
+    ctx.beginPath(); ctx.moveTo(bx, hp.y - 20); ctx.lineTo(bx, hp.y + 20);
+    ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3; ctx.stroke();
+    ctx.beginPath(); ctx.arc(hp.x, hp.y, 8, 0, Math.PI * 2);
+    ctx.strokeStyle = "#ff5014"; ctx.lineWidth = 2.5; ctx.stroke();
+  });
+}
+
+function drawOverlays() {
+  const r = courtRect();
+  if (statusTimer > 0 && statusMsg) {
+    ctx.fillStyle = "#f5d232"; ctx.font = "bold 16px Arial"; ctx.textAlign = "center";
+    ctx.fillText(statusMsg, canvas.width / 2, r.y + 18);
+  }
+  if (shotCharging) {
+    const bw = 150, bh = 12, bx = canvas.width / 2 - bw / 2, by = r.y + r.h - 24;
+    ctx.fillStyle = "#0f0f14"; ctx.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
+    ctx.fillStyle = "#dc3232"; ctx.fillRect(bx, by, bw, bh);
+    ctx.fillStyle = "#28dc5a"; ctx.fillRect(bx + bw * 0.55, by, bw * 0.30, bh);
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(bx, by, bw * Math.min(1, shotCharge), 4);
+  }
+}
+
+function loop() {
+  if (state === "PLAYING") {
+    timeLeft -= 1 / 60;
+    updateHud();
+    if (timeLeft <= 0) {
+      timeLeft = 0; state = "GAMEOVER";
+      touchControls.style.display = "none";
+      const h = NBA_TEAMS[homeIdx], a = NBA_TEAMS[awayIdx];
+      document.getElementById("endTitle").textContent =
+        homeScore > awayScore ? `VINCE ${h[0]}!` : (awayScore > homeScore ? `VINCE ${a[0]}!` : "PAREGGIO!");
+      document.getElementById("endSub").textContent = `${h[0]} ${homeScore} - ${awayScore} ${a[0]}`;
+      overlayMsg.style.display = "flex";
+    }
+    if (statusTimer > 0) statusTimer--;
+    if (shotCharging) {
+      shotCharge += 0.022;
+      if (shotCharge >= 1) releaseShotHome();
+    }
+
+    const r = courtRect(), h = hoops(r);
+    let dx = joyVec.x + ((keys["KeyD"]||keys["ArrowRight"]?1:0) - (keys["KeyA"]||keys["ArrowLeft"]?1:0));
+    let dy = joyVec.y + ((keys["KeyS"]||keys["ArrowDown"]?1:0) - (keys["KeyW"]||keys["ArrowUp"]?1:0));
+    if (ball.owner && homePlayers.includes(ball.owner)) p1Ctrl = homePlayers.indexOf(ball.owner);
+    const p1 = homePlayers[p1Ctrl];
+    if (p1.stealCd > 0) p1.stealCd--;
+    p1.move(dx, dy, sprintHeld || !!keys["KeyQ"]);
+
+    homePlayers.forEach((mate, idx) => {
+      if (idx !== p1Ctrl) {
+        if (mate.stealCd > 0) mate.stealCd--;
+        if (ball.owner && homePlayers.includes(ball.owner)) {
+          mate.moveToward(h.right.x - r.w * 0.18, r.y + r.h * (0.22 + idx * 0.28));
+        } else {
+          const opp = awayPlayers[idx % awayPlayers.length];
+          mate.moveToward((opp.x + h.right.x) * 0.5, (opp.y + h.right.y) * 0.5);
+        }
+      }
+    });
+
+    updateAiAway();
+
+    if (!ball.owner && !ball.inFlight && ball.z < 10) {
+      for (const p of [...homePlayers, ...awayPlayers]) {
+        if (Math.hypot(p.x - ball.x, p.y - ball.y) < p.rad + 9) { ball.attach(p); break; }
+      }
+    }
+
+    const ev = ball.update();
+    if (ev && ev.type === "SCORE") {
+      if (ev.isHome) homeScore += ev.pts; else awayScore += ev.pts;
+      updateHud();
+      statusMsg = `+${ev.pts} ${ev.isHome ? NBA_TEAMS[homeIdx][0] : NBA_TEAMS[awayIdx][0]}!`;
+      statusTimer = 75;
+      [...homePlayers, ...awayPlayers].forEach(p => p.resetPos());
+      ball = new Ball();
+      ball.attach(ev.isHome ? awayPlayers[0] : homePlayers[0]);
+    } else if (ev === "MISS") {
+      statusMsg = "FERRO!"; statusTimer = 45;
+    }
+
+    drawCourt();
+    homePlayers.forEach((p, i) => p.draw(ball.owner === p, i === p1Ctrl));
+    awayPlayers.forEach(p => p.draw(ball.owner === p, false));
+    ball.draw();
+    drawOverlays();
+  }
+  requestAnimationFrame(loop);
+}
+
+// Joystick touch
+const joyZone = document.getElementById("joyZone");
+const joyKnob = document.getElementById("joyKnob");
+let joyTouchId = null;
+function handleJoy(touch) {
+  const rect = joyZone.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+  let vx = touch.clientX - cx, vy = touch.clientY - cy;
+  const maxR = 40, d = Math.hypot(vx, vy);
+  if (d > maxR) { vx = (vx / d) * maxR; vy = (vy / d) * maxR; }
+  joyKnob.style.left = `${rect.width / 2 - 25 + vx}px`;
+  joyKnob.style.top = `${rect.height / 2 - 25 + vy}px`;
+  joyVec.x = vx / maxR; joyVec.y = vy / maxR;
+}
+joyZone.addEventListener("touchstart", e => { const t = e.changedTouches[0]; joyTouchId = t.identifier; handleJoy(t); }, {passive:false});
+joyZone.addEventListener("touchmove", e => { for (const t of e.changedTouches) if (t.identifier === joyTouchId) handleJoy(t); }, {passive:false});
+function resetJoy(e) {
+  for (const t of e.changedTouches) if (t.identifier === joyTouchId) {
+    joyTouchId = null; joyVec.x = 0; joyVec.y = 0;
+    joyKnob.style.left = "37px"; joyKnob.style.top = "37px";
+  }
+}
+joyZone.addEventListener("touchend", resetJoy); joyZone.addEventListener("touchcancel", resetJoy);
+
+document.getElementById("btnShoot").addEventListener("touchstart", e => { e.preventDefault(); startShotHome(); }, {passive:false});
+document.getElementById("btnShoot").addEventListener("touchend", e => { e.preventDefault(); releaseShotHome(); }, {passive:false});
+document.getElementById("btnPass").addEventListener("touchstart", e => { e.preventDefault(); triggerPassHome(); }, {passive:false});
+document.getElementById("btnSprint").addEventListener("touchstart", e => { e.preventDefault(); sprintHeld = true; }, {passive:false});
+document.getElementById("btnSprint").addEventListener("touchend", e => { e.preventDefault(); sprintHeld = false; }, {passive:false});
+
+window.addEventListener("keydown", e => {
+  keys[e.code] = true;
+  if (state === "PLAYING") {
+    if (e.code === "Space" || e.code === "KeyF") { e.preventDefault(); startShotHome(); }
+    if (e.code === "KeyE" || e.code === "ShiftLeft") triggerPassHome();
+  }
+});
+window.addEventListener("keyup", e => {
+  keys[e.code] = false;
+  if (e.code === "Space" || e.code === "KeyF") releaseShotHome();
+});
+
+document.getElementById("btnSlot").onclick = () => { activeSlot = 1 - activeSlot; buildSelectorUI(); };
+document.getElementById("cardHome").onclick = () => { activeSlot = 0; buildSelectorUI(); };
+document.getElementById("cardAway").onclick = () => { activeSlot = 1; buildSelectorUI(); };
+document.getElementById("btnStart").onclick = startMatch;
+document.getElementById("btnRematch").onclick = startMatch;
+document.getElementById("btnMenu").onclick = () => {
+  state = "SELECT"; touchControls.style.display = "none"; overlayMsg.style.display = "none";
+  selectScreen.style.display = "flex"; buildSelectorUI();
+};
+
+buildSelectorUI();
+loop();
+</script>
+</body>
+</html>
